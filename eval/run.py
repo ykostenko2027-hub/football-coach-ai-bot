@@ -42,7 +42,7 @@ def check(rule: dict, data: dict) -> bool:
 def run_case(orch: CoachOrchestrator, case: dict) -> dict:
     started = time.perf_counter()
     try:
-        out, res, blocked, msg = orch.run("eval", case["input"]["user_text"], case["id"])
+        out, res, blocked, msg = orch.run("eval", case["input"]["user_text"], case["id"], bypass_cache=True)
         data = {**(out.model_dump() if out else {}), "blocked_by_guardrail": blocked, "system_message": msg}
         tokens = res.input_tokens + res.output_tokens
         error = None

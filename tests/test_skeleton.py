@@ -35,7 +35,7 @@ def test_health_and_no_secrets(tmp_path: Path) -> None:
     assert body["provider"] == "mock"
     assert body["mode"] == "mock"
     assert body["storage"] == "ok"
-    assert body["extra"]["ifab_index"] == "not_loaded"
+    assert body["extra"]["ifab_index"] == "loaded"
     assert "api_key" not in json.dumps(body).lower()
 
 
