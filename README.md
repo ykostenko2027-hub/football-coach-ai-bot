@@ -10,6 +10,7 @@ AI-асистент для футболістів-аматорів: генера
 * [`tests/`](tests/) — автотести каркаса (`pytest`).
 * [`docs/passport.md`](docs/passport.md) — паспорт проєкту.
 * [`docs/architecture.md`](docs/architecture.md), [`docs/api.md`](docs/api.md), [`docs/adr.md`](docs/adr.md) — архітектура, контракти й рішення (ADR).
+* [`docs/ui-states.md`](docs/ui-states.md), [`docs/reliability.md`](docs/reliability.md) — стани інтерфейсу (ПР17) та карта надійності, кешування й збоїв (ПР18).
 * [`docs/backlog.md`](docs/backlog.md) — план розробки (ПР14–ПР20).
 * [`eval/cases.json`](eval/cases.json) — набір прикладів для оцінювання.
 
@@ -25,11 +26,15 @@ AI-асистент для футболістів-аматорів: генера
    ```powershell
    pip install -r requirements.txt
    ```
-3. Запустіть сервер:
+3. Запустіть Telegram-бота (потрібен `TELEGRAM_BOT_TOKEN` у `.env` від `@BotFather`):
+   ```powershell
+   python run_bot.py
+   ```
+4. Або запустіть веб-сервер (API + веб-чат):
    ```powershell
    uvicorn app.main:app --reload
    ```
-4. Відкрийте у браузері: `http://127.0.0.1:8000` (або перевірте `http://127.0.0.1:8000/api/health`).
+   Відкрийте у браузері: `http://127.0.0.1:8000` (або перевірте `http://127.0.0.1:8000/api/health`).
 
 ---
 
@@ -51,9 +56,10 @@ python -m pytest -v
 | `gemini` | Справжня модель, потрібен `LLM_API_KEY`. |
 | `recorded` | Відповіді з `tests/recordings/coach/` (`RECORD_MODE=replay`) або запис нових (`record`). |
 
-## 📊 Прогін набору прикладів
+## 📊 Прогін набору прикладів та аналіз журналу
 
 ```powershell
 python -m eval.run --k 3
+python -m eval.analyze --log logs/app.log
 ```
-Результат — `eval/runs/<мітка>.json` зі зведенням за видами.
+Результат прогону — `eval/runs/<мітка>.json` зі зведенням за видами.

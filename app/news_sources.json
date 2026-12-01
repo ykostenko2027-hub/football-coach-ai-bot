@@ -1,0 +1,72 @@
+[
+  {
+    "source_id": "fabrizio_romano",
+    "name": "Fabrizio Romano (Instagram)",
+    "url": "https://www.instagram.com/fabrizioromano/",
+    "feed_url": "https://news.google.com/rss/search?q=%22Fabrizio+Romano%22+football+OR+transfer&hl=en&gl=GB&ceid=GB:en",
+    "kind": "rss",
+    "region": "Світ / Трансфери",
+    "trust_tier": "Tier 1 (Топ-інсайдер)",
+    "enabled": true
+  },
+  {
+    "source_id": "tribuna_ua",
+    "name": "Tribuna.com Україна",
+    "url": "https://ua.tribuna.com/uk/",
+    "feed_url": "https://ua.tribuna.com/uk/football/",
+    "kind": "html",
+    "region": "Україна / Європа",
+    "trust_tier": "Tier 1 (Україна)",
+    "enabled": true
+  },
+  {
+    "source_id": "sport_ua",
+    "name": "Sport.ua",
+    "url": "https://sport.ua/uk",
+    "feed_url": "https://sport.ua/rss/football",
+    "kind": "rss",
+    "region": "Україна / УПЛ",
+    "trust_tier": "Tier 1 (Україна)",
+    "enabled": true
+  },
+  {
+    "source_id": "bbc_football",
+    "name": "BBC Sport Football",
+    "url": "https://www.bbc.com/sport/football",
+    "feed_url": "https://feeds.bbci.co.uk/sport/football/rss.xml",
+    "kind": "rss",
+    "region": "Світ / Англія",
+    "trust_tier": "Tier 1 (Офіційне медіа)",
+    "enabled": true
+  },
+  {
+    "source_id": "espn_soccer",
+    "name": "ESPN FC",
+    "url": "https://www.espn.com/soccer/",
+    "feed_url": "https://www.espn.com/espn/rss/soccer/news",
+    "kind": "rss",
+    "region": "Світ / Топ-ліги",
+    "trust_tier": "Tier 1 (Міжнародне медіа)",
+    "enabled": true
+  },
+  {
+    "source_id": "guardian_football",
+    "name": "The Guardian Football",
+    "url": "https://www.theguardian.com/football",
+    "feed_url": "https://www.theguardian.com/football/rss",
+    "kind": "rss",
+    "region": "Світ / Європа",
+    "trust_tier": "Tier 1 (Аналітика)",
+    "enabled": true
+  },
+  {
+    "source_id": "sky_sports",
+    "name": "Sky Sports Football",
+    "url": "https://www.skysports.com/football",
+    "feed_url": "https://www.skysports.com/rss/12040",
+    "kind": "rss",
+    "region": "Англія / Трансфери",
+    "trust_tier": "Tier 1 (Трансфери й АПЛ)",
+    "enabled": true
+  }
+]
