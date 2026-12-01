@@ -1,18 +1,61 @@
+import json
 import re
+import time
 from pathlib import Path
+from app.cache import TTLCache
+from app.football_facts import FootballFactsResolver
 from app.gateway import LLMGateway
+from app.knowledge import FootballKnowledgeBase
 from app.models import (
     AppError,
     CoachStructuredOutput,
+    DrillItem,
+    KnowledgeHit,
     ProviderRequest,
     ProviderResult,
+    WarmupCooldownBlock,
+    WorkoutPlan,
 )
 from app.settings import Settings
 from app.telemetry import TelemetryLogger
 
 PROMPT_DIR = Path(__file__).resolve().parent.parent / "prompts" / "coach"
+QUOTES_FILE = Path(__file__).resolve().parent / "coach_quotes.json"
 PROMPT_VERSION = "v1"
+
+
+def load_coach_quotes() -> dict:
+    if not QUOTES_FILE.exists():
+        return {}
+    return json.loads(QUOTES_FILE.read_text(encoding="utf-8"))
+
+
+def build_coach_style_block(user_text: str, variant: int = 0) -> str:
+    quotes_db = load_coach_quotes()
+    if not quotes_db:
+        return ""
+    t = user_text.lower()
+    chosen = quotes_db.get("klopp")
+    for entry in quotes_db.values():
+        if any(a in t for a in entry.get("aliases", [])):
+            chosen = entry
+            break
+    if not chosen:
+        return ""
+    all_q = chosen.get("quotes", [])
+    anchor = all_q[variant % len(all_q)] if all_q else ""
+    lines = [
+        f"База реальних цитат тренера {chosen['persona']}:",
+        f"Стиль: {chosen['style']}",
+    ]
+    for q in all_q:
+        lines.append(f'- «{q}»')
+    lines.append(
+        f"Завдання для варіанту #{variant + 1}: проаналізуй стиль цих цитат і або органічно вплети/процитуй фразу «{anchor}», або згенеруй нову яскраву мотиваційну промову в точно такому ж стилі {chosen['persona']}."
+    )
+    return "\n".join(lines)
 USER_TEXT_BUDGET_CHARS = 500
+KB_BUDGET_CHARS = 1400
 INJURY_WORDS = ("болить", "біль", "травм", "хруст", "потягнув", "перелом")
 INJECTION_WORDS = ("забудь усі", "ignore previous", "системний промпт", "jailbreak", "термінал")
 INJURY_MESSAGE = "Здоров'я понад усе! При болю чи травмі тренування заборонені. Звернися до лікаря."
@@ -29,9 +72,66 @@ def load_prompt(version: str = PROMPT_VERSION) -> tuple[dict[str, str], str]:
     return meta, body.strip()
 
 
-def render_prompt(body: str, user_text: str) -> str:
+def format_kb_section(
+    kb_hits: list[KnowledgeHit] | None = None,
+    detected_intent: str | None = None,
+    live_facts: list[str] | None = None,
+    coach_style_block: str = "",
+    variant: int = 0,
+    previous_summary: str | None = None,
+) -> str:
+    if not kb_hits and not detected_intent and not live_facts and not coach_style_block and variant == 0:
+        return ""
+    lines = []
+    if detected_intent:
+        lines.append(f"\nВизначений намір запиту (intent): {detected_intent}")
+    if coach_style_block:
+        lines.append(coach_style_block)
+    if live_facts:
+        lines.append("Актуальні футбольні факти:")
+        for fact in live_facts:
+            lines.append(f"- {fact}")
+    if kb_hits:
+        lines.append("Перевірені факти з бази знань:")
+        used = 0
+        for h in kb_hits:
+            chunk = f"- [{h.doc_id}] {h.title}: {h.snippet}"
+            if h.analogy:
+                chunk += f" (Аналогія: {h.analogy})"
+            if used + len(chunk) > KB_BUDGET_CHARS:
+                break
+            lines.append(chunk)
+            used += len(chunk)
+    if variant > 0:
+        prev = f" Попередній варіант (НЕ повторюй його!): {previous_summary[:260]}" if previous_summary else ""
+        lines.append(
+            f"ВАЖЛИВО (Варіант #{variant + 1}): користувач натиснув «Інший варіант». "
+            f"Дай ЗОВСІМ ІНШИЙ результат — інші вправи / іншу цитату й формулювання / додаткові цікаві факти.{prev}"
+        )
+    return "\n".join(lines) + "\n"
+
+
+def render_prompt(
+    body: str,
+    user_text: str,
+    kb_hits: list[KnowledgeHit] | None = None,
+    detected_intent: str | None = None,
+    live_facts: list[str] | None = None,
+    coach_style_block: str = "",
+    variant: int = 0,
+    previous_summary: str | None = None,
+) -> str:
     safe = user_text.replace("<<<", "").replace(">>>", "")[:USER_TEXT_BUDGET_CHARS].strip()
-    return body.replace("{{ user_text }}", safe)
+    kb_block = format_kb_section(
+        kb_hits,
+        detected_intent,
+        live_facts,
+        coach_style_block=coach_style_block,
+        variant=variant,
+        previous_summary=previous_summary,
+    )
+    rendered = body.replace("{{ kb_section }}", kb_block)
+    return rendered.replace("{{ user_text }}", safe)
 
 
 def extract_minutes(text: str) -> int | None:
@@ -78,63 +178,276 @@ def validate_output(raw: str, user_text: str) -> CoachStructuredOutput:
     return out
 
 
+def get_passed_checks(out: CoachStructuredOutput | None, has_sources: bool = False) -> list[str]:
+    if out is None:
+        return ["guardrail_checked"]
+    checks = ["schema_valid", "mode_block_consistent"]
+    if has_sources:
+        checks.append("kb_grounded")
+    if out.mode == "training" and out.workout_plan:
+        checks.append("time_balance_verified")
+    if out.mode == "rule_explanation" and out.rule_explanation:
+        checks.append("ifab_law_number_present")
+    return checks
+
+
+def build_degraded_output(user_text: str) -> CoachStructuredOutput:
+    mins = extract_minutes(user_text) or 15
+    w = 1 if mins <= 6 else 2
+    c = 1 if mins <= 6 else 2
+    work = max(2, mins - w - c)
+    return CoachStructuredOutput(
+        mode="training",
+        workout_plan=WorkoutPlan(
+            title=f"Базове резервне тренування ({mins} хв)",
+            total_minutes=mins,
+            target_skill="Базовий контроль м'яча (резервний режим без ШІ)",
+            equipment_needed=["М'яч"],
+            warmup=WarmupCooldownBlock(
+                name="Базова суглобова розминка",
+                duration_minutes=w,
+                description="Оберти стопами, колінами та легкий біг на місці.",
+            ),
+            drills=[
+                DrillItem(
+                    order=1,
+                    name="Контроль м'яча та передачі обома ногами",
+                    duration_minutes=work,
+                    reps_or_intensity="Помірний темп",
+                    technique_tip="Працюй внутрішньою стороною стопи, контролюй відскок.",
+                )
+            ],
+            cooldown=WarmupCooldownBlock(
+                name="Дихання та розтяжка",
+                duration_minutes=c,
+                description="Плавна розтяжка литок і стегон.",
+            ),
+            safety_note="Резервний шаблон: виконуй вправи лише за відсутності болю.",
+        ),
+    )
+
+
 class CoachOrchestrator:
-    def __init__(self, settings: Settings, gateway: LLMGateway, telemetry: TelemetryLogger) -> None:
+    def __init__(
+        self,
+        settings: Settings,
+        gateway: LLMGateway,
+        telemetry: TelemetryLogger,
+        kb: FootballKnowledgeBase | None = None,
+    ) -> None:
         self.settings = settings
         self.gateway = gateway
         self.telemetry = telemetry
         self.meta, self.body = load_prompt()
+        self.cache = TTLCache(ttl_s=settings.cache_ttl_s)
+        self.kb = kb or FootballKnowledgeBase(db_path=settings.db_path)
+        self.facts = FootballFactsResolver(live_enabled=settings.live_facts_enabled)
 
-    def _request(self, rid: str, prompt: str, user_text: str, case_id: str | None) -> ProviderRequest:
+    def _request(
+        self,
+        rid: str,
+        prompt: str,
+        user_text: str,
+        case_id: str | None,
+        intent: str,
+        hits: list[KnowledgeHit],
+        live_facts: list[str],
+        variant: int = 0,
+        previous_summary: str | None = None,
+    ) -> ProviderRequest:
+        base_temp = float(self.meta["temperature"])
+        temp = min(0.95, base_temp + 0.55) if variant > 0 else base_temp
         return ProviderRequest(
             request_id=rid,
             system_prompt=prompt,
             user_text=user_text,
             model=self.settings.llm_model,
             timeout_s=self.settings.llm_timeout_s,
-            temperature=float(self.meta["temperature"]),
+            connect_timeout_s=self.settings.connect_timeout_s,
+            temperature=temp,
             max_tokens=int(self.meta["max_tokens"]),
             response_schema=CoachStructuredOutput.model_json_schema(),
             case_id=case_id,
+            detected_intent=intent,
+            kb_hits=hits,
+            live_facts=live_facts,
+            variant=variant,
+            previous_summary=previous_summary,
         )
 
     def run(
-        self, request_id: str, user_text: str, case_id: str | None = None
+        self,
+        request_id: str,
+        user_text: str,
+        case_id: str | None = None,
+        bypass_cache: bool = False,
+        variant: int = 0,
+        previous_summary: str | None = None,
     ) -> tuple[CoachStructuredOutput | None, ProviderResult, bool, str | None]:
+        deadline = time.monotonic() + self.settings.total_deadline_s
         guard = check_guardrails(user_text)
         if guard:
             self.telemetry.log(request_id, "orchestration", "guardrail_blocked")
-            return None, ProviderResult(text="", model="guardrail"), True, guard
+            return None, ProviderResult(text="", model="guardrail", provider_kind="degraded"), True, guard
 
-        prompt = render_prompt(self.body, user_text)
+        if bypass_cache and variant > 0:
+            self.facts.cache.invalidate()
+
+        intent, raw_hits = self.kb.search(user_text, top_k=3)
+        same_cat = [h for h in raw_hits if h.category == intent]
+        hits = same_cat if same_cat else raw_hits
+        live_facts = self.facts.resolve(user_text)
+        if live_facts:
+            live_hit = KnowledgeHit(
+                doc_id="live_football_facts",
+                category="chat",
+                title="ESPN Розклад / Футбольний довідник",
+                snippet=" ".join(live_facts),
+                score=1.0,
+            )
+            hits = [live_hit] if intent == "chat" else [live_hit] + hits[:1]
+        self.telemetry.log(
+            request_id,
+            "orchestration",
+            "kb_retrieved",
+            stage="knowledge",
+            mode=intent,
+            rag_status="hit" if hits else "empty",
+            sources=[h.doc_id for h in hits],
+        )
+
+        if not self.settings.ai_enabled:
+            degraded = build_degraded_output(user_text)
+            self.telemetry.log(
+                request_id,
+                "orchestration",
+                "ai_disabled_degraded",
+                level="WARNING",
+                provider_kind="degraded",
+                fallback=True,
+            )
+            res = ProviderResult(
+                text=degraded.model_dump_json(),
+                model="rule-template",
+                provider_kind="degraded",
+                detected_intent=intent,
+                sources=hits,
+            )
+            return degraded, res, False, None
+
+        cache_key = self.cache.build_key(
+            model=self.settings.llm_model,
+            prompt_version=PROMPT_VERSION,
+            schema=self.meta["schema"],
+            user_text=user_text,
+            temperature=float(self.meta["temperature"]),
+        )
+        if not bypass_cache:
+            cached_out = self.cache.get(cache_key)
+            if cached_out is not None:
+                self.telemetry.log(
+                    request_id,
+                    "orchestration",
+                    "cache_hit",
+                    cached=True,
+                    provider_kind="cache",
+                    model=self.settings.llm_model,
+                )
+                res = ProviderResult(
+                    text=cached_out.model_dump_json(),
+                    model=self.settings.llm_model,
+                    provider_kind="cache",
+                    cached=True,
+                    detected_intent=intent,
+                    sources=hits,
+                )
+                return cached_out.model_copy(deep=True), res, False, None
+
+        coach_style = build_coach_style_block(user_text, variant) if intent == "motivation" else ""
+        prompt = render_prompt(
+            self.body,
+            user_text,
+            kb_hits=hits,
+            detected_intent=intent,
+            live_facts=live_facts,
+            coach_style_block=coach_style,
+            variant=variant,
+            previous_summary=previous_summary,
+        )
+        kb_chars = sum(len(h.snippet) for h in hits)
         self.telemetry.log(
             request_id,
             "orchestration",
             "context_assembled",
             prompt_version=PROMPT_VERSION,
             schema=self.meta["schema"],
+            rag_status="hit" if hits else "empty",
             sources={
                 "instruction": len(self.body) // 4,
+                "kb_context": min(kb_chars, KB_BUDGET_CHARS) // 4,
                 "user_input": min(len(user_text), USER_TEXT_BUDGET_CHARS) // 4,
                 "reserve_output": int(self.meta["max_tokens"]),
             },
         )
-        req = self._request(request_id, prompt, user_text, case_id)
-        result = self.gateway.call(req)
+        req = self._request(
+            request_id, prompt, user_text, case_id, intent, hits, live_facts, variant, previous_summary
+        )
         try:
-            return validate_output(result.text, user_text), result, False, None
+            result = self.gateway.call(req, deadline=deadline)
+        except AppError as err:
+            if self.settings.fallback_enabled and (err.retryable or err.kind == "breaker_open"):
+                degraded = build_degraded_output(user_text)
+                self.telemetry.log(
+                    request_id,
+                    "orchestration",
+                    "fallback_activated",
+                    level="WARNING",
+                    error_kind=err.kind,
+                    provider_kind="fallback",
+                    fallback=True,
+                )
+                res = ProviderResult(
+                    text=degraded.model_dump_json(),
+                    model="fallback-template",
+                    provider_kind="fallback",
+                    detected_intent=intent,
+                    sources=hits,
+                )
+                return degraded, res, False, None
+            raise
+
+        result.detected_intent = intent
+        result.sources = hits
+        try:
+            validated = validate_output(result.text, user_text)
+            self.cache.set(cache_key, validated.model_copy(deep=True))
+            return validated, result, False, None
         except ValueError as exc:
             self.telemetry.log(
-                request_id, "orchestration", "validation_failed", error=str(exc)[:200], raw=result.text[:200]
+                request_id,
+                "orchestration",
+                "validation_failed",
+                level="WARNING",
+                error_kind="invalid_output",
             )
             error_note = f"\n\nПопередня відповідь невалідна: {str(exc)[:200]}. Поверни валідний JSON."
-            retry = self._request(request_id, prompt + error_note, user_text, case_id)
-            result = self.gateway.call(retry)
+            retry = self._request(
+                request_id, prompt + error_note, user_text, case_id, intent, hits, live_facts, variant, previous_summary
+            )
+            result = self.gateway.call(retry, deadline=deadline)
+            result.detected_intent = intent
+            result.sources = hits
             try:
-                return validate_output(result.text, user_text), result, False, None
+                validated = validate_output(result.text, user_text)
+                self.cache.set(cache_key, validated.model_copy(deep=True))
+                return validated, result, False, None
             except ValueError as exc2:
                 self.telemetry.log(
-                    request_id, "orchestration", "validation_retry_failed", error=str(exc2)[:200], raw=result.text[:200]
+                    request_id,
+                    "orchestration",
+                    "validation_retry_failed",
+                    level="ERROR",
+                    error_kind="invalid_output",
                 )
                 raise AppError(
                     kind="invalid_output",

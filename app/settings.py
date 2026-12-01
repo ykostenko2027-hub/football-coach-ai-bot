@@ -27,11 +27,24 @@ class Settings(BaseModel):
     llm_model: str = Field(default="gemini-1.5-flash", min_length=1)
     llm_api_key: str = ""
     llm_base_url: str = "https://generativelanguage.googleapis.com/v1beta/openai/"
-    llm_timeout_s: float = Field(default=10.0, gt=0)
+    llm_timeout_s: float = Field(default=8.0, gt=0)
+    connect_timeout_s: float = Field(default=3.0, gt=0)
+    total_deadline_s: float = Field(default=15.0, gt=0)
+    max_retries: int = Field(default=2, ge=1, le=5)
+    max_concurrency: int = Field(default=5, ge=1)
+    rate_limit_per_min: int = Field(default=20, ge=1)
+    breaker_threshold: int = Field(default=3, ge=1)
+    breaker_cooldown_s: float = Field(default=30.0, gt=0)
+    cache_ttl_s: int = Field(default=300, ge=0)
+    ai_enabled: bool = True
+    fallback_enabled: bool = False
+    telegram_bot_token: str = ""
+    live_facts_enabled: bool = True
+    news_live_enabled: bool = True
     mock_delay_ms: int = Field(default=0, ge=0)
     mock_failure_rate: float = Field(default=0.0, ge=0.0, le=1.0)
     mock_failure_kind: Literal[
-        "timeout", "rate_limit", "unavailable", "invalid_json", "mid_stream"
+        "timeout", "rate_limit", "unavailable", "invalid_json", "mid_stream", "auth", "bad_request"
     ] = "unavailable"
     record_mode: Literal["replay", "record", "passthrough"] = "replay"
     recordings_dir: str = "tests/recordings/coach"
@@ -59,7 +72,20 @@ def load_settings() -> Settings:
             "LLM_BASE_URL",
             "https://generativelanguage.googleapis.com/v1beta/openai/",
         ).strip(),
-        llm_timeout_s=float(os.getenv("LLM_TIMEOUT_S", "10.0")),
+        llm_timeout_s=float(os.getenv("LLM_TIMEOUT_S", "8.0")),
+        connect_timeout_s=float(os.getenv("CONNECT_TIMEOUT_S", "3.0")),
+        total_deadline_s=float(os.getenv("TOTAL_DEADLINE_S", "15.0")),
+        max_retries=int(os.getenv("MAX_RETRIES", "2")),
+        max_concurrency=int(os.getenv("MAX_CONCURRENCY", "5")),
+        rate_limit_per_min=int(os.getenv("RATE_LIMIT_PER_MIN", "20")),
+        breaker_threshold=int(os.getenv("BREAKER_THRESHOLD", "3")),
+        breaker_cooldown_s=float(os.getenv("BREAKER_COOLDOWN_S", "30.0")),
+        cache_ttl_s=int(os.getenv("CACHE_TTL_S", "300")),
+        ai_enabled=os.getenv("AI_ENABLED", "1").strip() not in ("0", "false", "no"),
+        fallback_enabled=os.getenv("FALLBACK_ENABLED", "0").strip() in ("1", "true", "yes"),
+        telegram_bot_token=os.getenv("TELEGRAM_BOT_TOKEN", "").strip(),
+        live_facts_enabled=os.getenv("LIVE_FACTS_ENABLED", "1").strip() not in ("0", "false", "no"),
+        news_live_enabled=os.getenv("NEWS_LIVE_ENABLED", "1").strip() not in ("0", "false", "no"),
         mock_delay_ms=int(os.getenv("MOCK_DELAY_MS", "0")),
         mock_failure_rate=float(os.getenv("MOCK_FAILURE_RATE", "0.0")),
         mock_failure_kind=os.getenv("MOCK_FAILURE_KIND", "unavailable").strip().lower(),

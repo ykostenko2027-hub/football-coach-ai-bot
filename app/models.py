@@ -9,24 +9,29 @@ class AppError(Exception):
         message: str,
         retryable: bool = False,
         status_code: int = 500,
+        retry_after: int | None = None,
     ) -> None:
         super().__init__(message)
         self.kind = kind
         self.message = message
         self.retryable = retryable
         self.status_code = status_code
+        self.retry_after = retry_after
 
 
 class CoachRequest(BaseModel):
-    user_text: str = Field(..., min_length=10, max_length=500)
+    user_text: str = Field(..., min_length=2, max_length=1000)
     case_id: str | None = None
+    bypass_cache: bool = False
+    variant: int = 0
+    previous_summary: str | None = None
 
     @field_validator("user_text")
     @classmethod
     def strip_and_validate(cls, v: str) -> str:
         cleaned = v.strip()
-        if len(cleaned) < 10:
-            raise ValueError("user_text must contain at least 10 non-space characters")
+        if len(cleaned) < 2:
+            raise ValueError("user_text must contain at least 2 non-space characters")
         return cleaned
 
 
@@ -83,15 +88,35 @@ class CoachStructuredOutput(BaseModel):
     missing_info: str | None = None
 
 
+class KnowledgeHit(BaseModel):
+    doc_id: str
+    category: str
+    title: str
+    snippet: str
+    analogy: str = ""
+    score: float
+
+
+class CoachEditRequest(BaseModel):
+    output: CoachStructuredOutput
+
+
 class CoachResponse(BaseModel):
     request_id: str
     status: Literal["ok", "blocked"]
     output: CoachStructuredOutput | None = None
     system_message: str | None = None
     blocked_by_guardrail: bool = False
+    detected_intent: str | None = None
+    sources: list[KnowledgeHit] = Field(default_factory=list)
     provider: str
+    provider_kind: str = "main"
     model: str
     latency_ms: int
+    cached: bool = False
+    checks: list[str] = Field(default_factory=list)
+    edited: bool = False
+    confirmed: bool = False
 
 
 class ErrorDetail(BaseModel):
@@ -99,6 +124,8 @@ class ErrorDetail(BaseModel):
     message: str
     retryable: bool
     request_id: str
+    retry_after: int | None = None
+    fields: list[dict[str, str]] | None = None
 
 
 class ErrorResponse(BaseModel):
@@ -111,10 +138,16 @@ class ProviderRequest(BaseModel):
     user_text: str
     model: str
     timeout_s: float
+    connect_timeout_s: float = 3.0
     temperature: float = 0.2
     max_tokens: int = 1024
     response_schema: dict[str, Any] | None = None
     case_id: str | None = None
+    detected_intent: str | None = None
+    kb_hits: list[KnowledgeHit] = Field(default_factory=list)
+    live_facts: list[str] = Field(default_factory=list)
+    variant: int = 0
+    previous_summary: str | None = None
 
 
 class ProviderResult(BaseModel):
@@ -123,6 +156,11 @@ class ProviderResult(BaseModel):
     input_tokens: int = 0
     output_tokens: int = 0
     cost_usd: float = 0.0
+    provider_kind: str = "main"
+    cached: bool = False
+    attempts: int = 1
+    detected_intent: str | None = None
+    sources: list[KnowledgeHit] = Field(default_factory=list)
 
 
 class RequestRecord(BaseModel):
@@ -130,9 +168,13 @@ class RequestRecord(BaseModel):
     user_text: str
     status: str
     provider: str
+    provider_kind: str = "main"
     model: str
     latency_ms: int
+    cached: bool = False
     result_json: str | None = None
+    edited_json: str | None = None
+    confirmed: bool = False
     error_kind: str | None = None
     created_at: str
 
@@ -143,6 +185,15 @@ class HealthResponse(BaseModel):
     provider: str
     model: str
     mode: str
+    breaker: str = "closed"
+    ai_enabled: bool = True
     storage: str
     extra: dict[str, str]
     uptime_s: int
+
+
+class UIConfigResponse(BaseModel):
+    min_length: int
+    max_length: int
+    examples: list[str]
+    ai_enabled: bool

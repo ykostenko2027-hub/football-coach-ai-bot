@@ -1,4 +1,5 @@
 import json
+from pathlib import Path
 import random
 import re
 import time
@@ -35,7 +36,11 @@ class MockProvider(BaseProvider):
         if self.failure_kind == "timeout":
             raise AppError("timeout", "Mock provider timed out", True, 504)
         if self.failure_kind == "rate_limit":
-            raise AppError("rate_limit", "Mock provider rate limit exceeded", True, 429)
+            raise AppError("rate_limit", "Mock provider rate limit exceeded", True, 429, retry_after=1)
+        if self.failure_kind == "auth":
+            raise AppError("auth", "Mock provider authentication failed", False, 401)
+        if self.failure_kind == "bad_request":
+            raise AppError("bad_request", "Mock provider rejected request", False, 400)
         if self.failure_kind == "mid_stream":
             raise AppError("mid_stream_error", "Mock stream interrupted", True, 503)
         if self.failure_kind == "invalid_json":
@@ -49,17 +54,307 @@ class MockProvider(BaseProvider):
         raise AppError("provider_unavailable", "Mock provider unavailable", True, 503)
 
     def _extract_minutes(self, text: str) -> int:
-        match = re.search(r"(\d+)\s*(?:хв|минут|мин)", text.lower())
+        t = text.lower()
+        match = re.search(r"(\d+)\s*(?:хв|минут|мин)", t) or re.search(r"(?:хв|хвилин)\w*\s*(\d+)", t)
         if not match:
             return 15
         val = int(match.group(1))
         return max(5, min(val, 90))
 
+    def _select_persona(self, text_lower: str, variant: int) -> tuple[str, str, str]:
+        q_file = Path(__file__).resolve().parent.parent / "coach_quotes.json"
+        if q_file.exists():
+            db = json.loads(q_file.read_text(encoding="utf-8"))
+            chosen = db.get("klopp")
+            for entry in db.values():
+                if any(a in text_lower for a in entry.get("aliases", [])):
+                    chosen = entry
+                    break
+            if chosen:
+                quotes = chosen.get("quotes", [])
+                quote = quotes[variant % len(quotes)]
+                intros = [
+                    "Слухай перед виходом на поле!",
+                    "Запам'ятай це перед стартовим свистком:",
+                    "Ось головний настрій на сьогоднішню гру:",
+                    "Тримай у голові просту істину:",
+                    "Перед цим матчем скажу тобі головне:",
+                ]
+                outros = [
+                    "Виходь і доведи це своєю грою з першої секунди!",
+                    "Покажи характер, роботу без м'яча і віру в себе!",
+                    "Перенеси цей настрій у кожен пас і кожне єдиноборство!",
+                    "Залиш усі сумніви в роздягальні — час грати!",
+                    "Сьогодні саме ти вирішуєш долю цього епізоду!",
+                ]
+                speech = f"{intros[variant % len(intros)]} «{quote}» {outros[variant % len(outros)]}"
+                return chosen["persona"], speech, quote
+        return (
+            "Юрген Клопп",
+            "Ми повинні перетворитися з тих, хто сумнівається, на тих, хто вірить! Виходь і бийся за кожен м'яч!",
+            "Віра, характер і повна самовіддача!",
+        )
+
+    def _build_drills(self, total: int, work_m: int, doc_id: str | None, variant: int) -> tuple[str, list[DrillItem]]:
+        v = variant % 3
+        if total <= 6:
+            quick_sets = [
+                (
+                    f"Експрес-активація ({total} хв)",
+                    [
+                        DrillItem(
+                            order=1,
+                            name="Швидкі торкання підошвою та жонглювання обома ногами",
+                            duration_minutes=work_m,
+                            reps_or_intensity="Високий темп без пауз",
+                            technique_tip="Тримай м'яч нижче колін і працюй на носках.",
+                        )
+                    ],
+                ),
+                (
+                    f"Міні-руханка на баланс ({total} хв)",
+                    [
+                        DrillItem(
+                            order=1,
+                            name="Перекати м'яча (V-cuts) правою та лівою ногою",
+                            duration_minutes=work_m,
+                            reps_or_intensity="40 повторень на кожну ногу",
+                            technique_tip="Коліна м'які, погляд підіймай вперед кожні 2 секунди.",
+                        )
+                    ],
+                ),
+                (
+                    f"Швидкий дотик перед грою ({total} хв)",
+                    [
+                        DrillItem(
+                            order=1,
+                            name="Серія «бразильських» перекатів і коротких фінтярських кроків",
+                            duration_minutes=work_m,
+                            reps_or_intensity="3 підходи по 45 секунд",
+                            technique_tip="Прискорюй ритм в останні 15 секунд кожного підходу.",
+                        )
+                    ],
+                ),
+            ]
+            return quick_sets[v]
+
+        d1 = work_m // 2
+        d2 = work_m - d1
+
+        if doc_id == "train_dribbling_tight_space":
+            sets = [
+                (
+                    f"Дриблінг у вузькому просторі ({total} хв)",
+                    [
+                        DrillItem(
+                            order=1,
+                            name="Змійка між пляшками/фішками слабкою та сильною ногою",
+                            duration_minutes=d1,
+                            reps_or_intensity="6 серій по 45 секунд",
+                            technique_tip="Тримай центр ваги низько і підіймай погляд кожні 2 дотики.",
+                        ),
+                        DrillItem(
+                            order=2,
+                            name="Перекати підошвою (La Croqueta) з різким прискоренням на виході",
+                            duration_minutes=d2,
+                            reps_or_intensity="8 проходів зі зміною ритму",
+                            technique_tip="Обігрує не складний фінт, а зміна швидкості на перших 2 кроках.",
+                        ),
+                    ],
+                ),
+                (
+                    f"Вибуховий дриблінг і фінти ({total} хв)",
+                    [
+                        DrillItem(
+                            order=1,
+                            name="Фінт «переступ» (Step-over) перед перешкодою з виходом убік",
+                            duration_minutes=d1,
+                            reps_or_intensity="5 підходів по 6 повторень",
+                            technique_tip="Опускай плече в бік хибного руху, щоб змістити захисника.",
+                        ),
+                        DrillItem(
+                            order=2,
+                            name="Розворот Кройфа між двома фішками на високій частоті кроків",
+                            duration_minutes=d2,
+                            reps_or_intensity="6 серій по 40 секунд",
+                            technique_tip="Ховай м'яч за опорну ногу різким дотиком внутрішньої стопи.",
+                        ),
+                    ],
+                ),
+                (
+                    f"Контроль м'яча слабкою ногою ({total} хв)",
+                    [
+                        DrillItem(
+                            order=1,
+                            name="Слалом між фішками виключно слабкою ногою (щічка + шведка)",
+                            duration_minutes=d1,
+                            reps_or_intensity="6 серій з паузою 20 с",
+                            technique_tip="Короткі дотики на кожен крок, м'яч не далі пів метра від стопи.",
+                        ),
+                        DrillItem(
+                            order=2,
+                            name="V-cuts (підтягування підошвою і виштовхування під кутом 45°)",
+                            duration_minutes=d2,
+                            reps_or_intensity="30 повторень на кожну сторону",
+                            technique_tip="Працюй корпусом на розвороті, а не лише стопою.",
+                        ),
+                    ],
+                ),
+            ]
+            return sets[v]
+
+        if doc_id == "train_shooting_finishing":
+            sets = [
+                (
+                    f"Точний і силовий удар ({total} хв)",
+                    [
+                        DrillItem(
+                            order=1,
+                            name="Підробітка м'яча в русі та прицільний удар «щічкою» в нижній кут",
+                            duration_minutes=d1,
+                            reps_or_intensity="3 серії по 8 ударів",
+                            technique_tip="Опорна нога на рівні м'яча за 15–20 см, носок дивиться в ціль.",
+                        ),
+                        DrillItem(
+                            order=2,
+                            name="Силовий удар підйомом після короткого ведення",
+                            duration_minutes=d2,
+                            reps_or_intensity="3 серії по 6 ударів",
+                            technique_tip="Жорстко фіксуй гомілкостоп і нахиляй корпус над м'ячем.",
+                        ),
+                    ],
+                ),
+                (
+                    f"Завершення атак під тиском ({total} хв)",
+                    [
+                        DrillItem(
+                            order=1,
+                            name="Прийом спиною до воріт, розворот і швидкий удар у дотик",
+                            duration_minutes=d1,
+                            reps_or_intensity="12 повторень (6 правою, 6 лівою)",
+                            technique_tip="Оціни положення воріт через плече ще до прийому м'яча.",
+                        ),
+                        DrillItem(
+                            order=2,
+                            name="Обвідний удар внутрішньою частиною підйому в дальній кут",
+                            duration_minutes=d2,
+                            reps_or_intensity="14 ударів із різних кутів",
+                            technique_tip="Проводь стопу по дузі навколо м'яча, не завалюй спину назад.",
+                        ),
+                    ],
+                ),
+                (
+                    f"Удари з льоту та добивання ({total} хв)",
+                    [
+                        DrillItem(
+                            order=1,
+                            name="Підкидання м'яча собі під напівволей і удар низом у ціль",
+                            duration_minutes=d1,
+                            reps_or_intensity="15 ударів обома ногами",
+                            technique_tip="Лови м'яч одразу після відскоку від газону — удар буде максимально щільним.",
+                        ),
+                        DrillItem(
+                            order=2,
+                            name="Короткий ривок на 5 м, зміщення вбік і удар слабкою ногою",
+                            duration_minutes=d2,
+                            reps_or_intensity="10 серій",
+                            technique_tip="У момент удару дивись виключно на точку контакту з м'ячем.",
+                        ),
+                    ],
+                ),
+            ]
+            return sets[v]
+
+        wall_sets = [
+            (
+                f"Експрес-тренування біля стіни ({total} хв)",
+                [
+                    DrillItem(
+                        order=1,
+                        name="Пас у стіну зі спрямованим першим дотиком під слабку ногу",
+                        duration_minutes=d1,
+                        reps_or_intensity="30 повторень",
+                        technique_tip="Скануй простір через плече до прийому і клади м'яч під наступний крок.",
+                    ),
+                    DrillItem(
+                        order=2,
+                        name="Серійні передачі в один-два дотики слабкою ногою та «шведкою»",
+                        duration_minutes=d2,
+                        reps_or_intensity="40 повторень",
+                        technique_tip="Фіксуй гомілкостоп жорстко, корпус подавай трохи вперед.",
+                    ),
+                ],
+            ),
+            (
+                f"Стіна + сканування і розвороти ({total} хв)",
+                [
+                    DrillItem(
+                        order=1,
+                        name="Сильний пас у стіну — прийом із розворотом корпусу на 90° у бік",
+                        duration_minutes=d1,
+                        reps_or_intensity="24 повторення (по 12 у кожен бік)",
+                        technique_tip="Приймай дальньою від стіни ногою в русі, щоб одразу відриватись від опікуна.",
+                    ),
+                    DrillItem(
+                        order=2,
+                        name="Чергування: пас у стіну правою — прийом підошвою лівої — миттєвий пас лівою",
+                        duration_minutes=d2,
+                        reps_or_intensity="3 серії по 90 секунд",
+                        technique_tip="Тримай високий темп і м'яко гаси швидкість відскоку підошвою.",
+                    ),
+                ],
+            ),
+            (
+                f"Ритм в один дотик і верховий прийом ({total} хв)",
+                [
+                    DrillItem(
+                        order=1,
+                        name="Безперервні передачі в один дотик з дистанції 2–3 м (права-ліва)",
+                        duration_minutes=d1,
+                        reps_or_intensity="4 серії по 30 пасів",
+                        technique_tip="Постійно працюй на носках, підлаштовуйся дрібними кроками під м'яч.",
+                    ),
+                    DrillItem(
+                        order=2,
+                        name="Накид у стіну вище пояса — м'який прийом підйомом стопи або стегном",
+                        duration_minutes=d2,
+                        reps_or_intensity="20 повторень",
+                        technique_tip="Відводь ногу вниз у момент торкання, наче «ловиш» м'яч без відскоку.",
+                    ),
+                ],
+            ),
+        ]
+        return wall_sets[v]
+
     def _build_output(self, request: ProviderRequest) -> CoachStructuredOutput:
         text_lower = request.user_text.lower()
-        if request.case_id == "n02" or any(
-            k in text_lower for k in ("офсайд", "правил", "рукою", "пенальт", "фол")
+        intent = request.detected_intent
+        v = request.variant
+        rule_hit = next((h for h in request.kb_hits if h.category == "rule_explanation"), None)
+        train_hit = next((h for h in request.kb_hits if h.category == "training"), None)
+        chat_hit = next((h for h in request.kb_hits if h.category == "chat"), None)
+
+        if request.case_id == "n02" or intent == "rule_explanation" or any(
+            k in text_lower for k in ("офсайд", "правило", "правила", "правилам", "рукою", "пенальт", "фол")
         ):
+            if rule_hit:
+                extra_tips = [
+                    "",
+                    " У дворовому футболі орієнтуйся на момент самого удару по м'ячу, а не на момент прийому.",
+                    " Якщо виникла суперечка — перевір, чи була дія умисною і чи вплинула вона на епізод.",
+                ]
+                analogy = rule_hit.analogy + extra_tips[v % 3]
+                if len(analogy) < 50:
+                    analogy += " Запам'ятай це просте порівняння для швидкого рішення на полі."
+                return CoachStructuredOutput(
+                    mode="rule_explanation",
+                    rule_explanation=RuleExplanation(
+                        topic=rule_hit.title,
+                        official_ifab_rule=rule_hit.snippet,
+                        simple_analogy=analogy,
+                        verdict_on_user_situation=f"За базою IFAB ({rule_hit.doc_id}): оцінюй епізод строго за вказаним критерієм.",
+                    ),
+                )
             return CoachStructuredOutput(
                 mode="rule_explanation",
                 rule_explanation=RuleExplanation(
@@ -69,80 +364,77 @@ class MockProvider(BaseProvider):
                     verdict_on_user_situation=f"Запит опрацьовано: {request.user_text[:80]}",
                 ),
             )
-        if request.case_id == "n03" or any(
+
+        if request.case_id == "n03" or intent == "motivation" or any(
             k in text_lower for k in ("мотив", "настрой", "налаштуй", "клопп", "гвардіол")
         ):
-            persona = "Пеп Гвардіола" if "гвардіол" in text_lower else "Юрген Клопп"
+            persona, speech, slogan = self._select_persona(text_lower, v)
             return CoachStructuredOutput(
                 mode="motivation",
                 motivation=MotivationSpeech(
                     coach_persona=persona,
-                    speech="Слухай уважно! Сьогодні не важливо, хто стоїть навпроти. Виходь на поле з гарячим серцем і холодною головою. Помилився? Пресингуй одразу, забирай м'яч і грай у свій найкращий футбол!",
-                    focus_slogan="Дисципліна, сміливість і перший дотик вирішують гру!",
+                    speech=speech,
+                    focus_slogan=slogan,
                 ),
             )
-        if not any(k in text_lower for k in ("хв", "м'яч", "мяч", "трен", "стін", "вправ")):
+
+        if request.live_facts and intent == "chat":
             return CoachStructuredOutput(
                 mode="chat",
-                answer="Гарне питання! Тренуйся регулярно, працюй над слабкою ногою і дивись матчі, звертаючи увагу на рух без м'яча.",
+                answer=" ".join(request.live_facts),
             )
+
+        if intent == "chat" and not any(
+            k in text_lower for k in ("хв", "м'яч", "мяч", "мнєч", "трен", "стін", "вправ", "руханк")
+        ):
+            if chat_hit:
+                answer = f"{chat_hit.snippet} Головний орієнтир: {chat_hit.analogy}"
+            elif request.kb_hits:
+                top = request.kb_hits[0]
+                answer = f"{top.snippet} Пам'ятай: {top.analogy}"
+            else:
+                answer = "Гарне питання! Тренуйся регулярно, скануй поле перед прийомом м'яча і працюй обома ногами."
+            return CoachStructuredOutput(mode="chat", answer=answer)
+
         total = self._extract_minutes(request.user_text)
         warmup_m = 1 if total <= 6 else 2
         cooldown_m = 1 if total <= 6 else 2
         work_m = max(2, total - warmup_m - cooldown_m)
-        if total <= 6:
-            drills = [
-                DrillItem(
-                    order=1,
-                    name="Швидке жонглювання та контроль підйомом",
-                    duration_minutes=work_m,
-                    reps_or_intensity="Без пауз",
-                    technique_tip="Тримай м'яч нижче колін та працюй обома ногами.",
-                )
-            ]
-        else:
-            d1 = work_m // 2
-            d2 = work_m - d1
-            drills = [
-                DrillItem(
-                    order=1,
-                    name="Пас у стіну та м'який перший дотик",
-                    duration_minutes=d1,
-                    reps_or_intensity="30 повторень",
-                    technique_tip="Амортизуй м'яч підошвою або внутрішньою частиною стопи.",
-                ),
-                DrillItem(
-                    order=2,
-                    name="Передачі в один дотик слабкою ногою",
-                    duration_minutes=d2,
-                    reps_or_intensity="40 повторень",
-                    technique_tip="Фіксуй гомілкостоп і тримай корпус над м'ячем.",
-                ),
-            ]
+        title, drills = self._build_drills(total, work_m, train_hit.doc_id if train_hit else None, v)
+
         skill = "Контроль м'яча"
-        if "дотик" in text_lower:
+        if "дотик" in text_lower or "прийом" in text_lower:
             skill = "Перший дотик та передача"
         elif "контрол" in text_lower or "дриблінг" in text_lower:
             skill = "Контроль м'яча на швидкості"
+        elif "удар" in text_lower:
+            skill = "Точність та сила удару"
+
+        equip = ["М'яч"]
+        if "стін" in text_lower or "гараж" in text_lower:
+            equip.append("Стіна")
+        if "пляшк" in text_lower or "фішк" in text_lower or "конус" in text_lower:
+            equip.append("Фішки / пляшки")
+
         return CoachStructuredOutput(
             mode="training",
             workout_plan=WorkoutPlan(
-                title=f"Експрес-тренування ({total} хв)",
+                title=title,
                 total_minutes=total,
                 target_skill=skill,
-                equipment_needed=["М'яч"],
+                equipment_needed=equip,
                 warmup=WarmupCooldownBlock(
-                    name="Суглобова розминка",
+                    name="Динамічна суглобова розминка",
                     duration_minutes=warmup_m,
-                    description="Оберти гомілкостопами, колінами та легкі перекати м'яча.",
+                    description="Оберти гомілкостопами, колінами та легкі перекати м'яча підошвою.",
                 ),
                 drills=drills,
                 cooldown=WarmupCooldownBlock(
                     name="Відновлення дихання та розтяжка",
                     duration_minutes=cooldown_m,
-                    description="Спокійна статика литок і стегон без ривків.",
+                    description="Спокійна статика литкових і стегнових м'язів без ривків.",
                 ),
-                safety_note="Уважно стеж за покриттям під ногами та уникай різких рухів без розминки.",
+                safety_note="Уважно стеж за покриттям під ногами та уникай різких ударів без розігріву.",
             ),
         )
 
@@ -157,7 +449,7 @@ class MockProvider(BaseProvider):
         return ProviderResult(
             text=payload,
             model=request.model,
-            input_tokens=max(10, len(request.user_text) // 3),
+            input_tokens=max(10, len(request.system_prompt + request.user_text) // 4),
             output_tokens=max(20, len(payload) // 4),
             cost_usd=0.0,
         )

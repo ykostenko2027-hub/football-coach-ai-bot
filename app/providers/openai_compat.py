@@ -1,4 +1,4 @@
-import json
+import httpx
 from openai import (
     APIConnectionError,
     APITimeoutError,
@@ -33,7 +33,11 @@ class OpenAICompatProvider(BaseProvider):
             "messages": messages,
             "temperature": request.temperature,
             "max_tokens": request.max_tokens,
-            "timeout": request.timeout_s,
+            "timeout": httpx.Timeout(
+                request.timeout_s,
+                connect=request.connect_timeout_s,
+                read=request.timeout_s,
+            ),
         }
         if request.response_schema:
             kwargs["response_format"] = {

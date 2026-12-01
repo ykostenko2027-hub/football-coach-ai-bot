@@ -54,18 +54,49 @@ class SQLiteStorage(BaseStorage):
                     user_text TEXT NOT NULL,
                     status TEXT NOT NULL,
                     provider TEXT NOT NULL,
+                    provider_kind TEXT NOT NULL DEFAULT 'main',
                     model TEXT NOT NULL,
                     latency_ms INTEGER NOT NULL,
+                    cached INTEGER NOT NULL DEFAULT 0,
                     result_json TEXT,
+                    edited_json TEXT,
+                    confirmed INTEGER NOT NULL DEFAULT 0,
                     error_kind TEXT,
                     created_at TEXT NOT NULL
                 )
                 """
             )
+            for col_def in (
+                "provider_kind TEXT NOT NULL DEFAULT 'main'",
+                "cached INTEGER NOT NULL DEFAULT 0",
+                "edited_json TEXT",
+                "confirmed INTEGER NOT NULL DEFAULT 0",
+            ):
+                try:
+                    conn.execute(f"ALTER TABLE coach_requests ADD COLUMN {col_def}")
+                except sqlite3.OperationalError:
+                    pass
             conn.commit()
         finally:
             if close_conn:
                 conn.close()
+
+    def _row_to_record(self, row: tuple) -> RequestRecord:
+        return RequestRecord(
+            request_id=row[0],
+            user_text=row[1],
+            status=row[2],
+            provider=row[3],
+            provider_kind=row[4],
+            model=row[5],
+            latency_ms=row[6],
+            cached=bool(row[7]),
+            result_json=row[8],
+            edited_json=row[9],
+            confirmed=bool(row[10]),
+            error_kind=row[11],
+            created_at=row[12],
+        )
 
     def save_record(self, record: RequestRecord) -> None:
         conn, close_conn = self._connect()
@@ -73,18 +104,22 @@ class SQLiteStorage(BaseStorage):
             conn.execute(
                 """
                 INSERT OR REPLACE INTO coach_requests (
-                    request_id, user_text, status, provider, model,
-                    latency_ms, result_json, error_kind, created_at
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    request_id, user_text, status, provider, provider_kind, model,
+                    latency_ms, cached, result_json, edited_json, confirmed, error_kind, created_at
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """,
                 (
                     record.request_id,
                     record.user_text,
                     record.status,
                     record.provider,
+                    record.provider_kind,
                     record.model,
                     record.latency_ms,
+                    int(record.cached),
                     record.result_json,
+                    record.edited_json,
+                    int(record.confirmed),
                     record.error_kind,
                     record.created_at,
                 ),
@@ -99,25 +134,13 @@ class SQLiteStorage(BaseStorage):
         try:
             row = conn.execute(
                 """
-                SELECT request_id, user_text, status, provider, model,
-                       latency_ms, result_json, error_kind, created_at
+                SELECT request_id, user_text, status, provider, provider_kind, model,
+                       latency_ms, cached, result_json, edited_json, confirmed, error_kind, created_at
                 FROM coach_requests WHERE request_id = ?
                 """,
                 (request_id,),
             ).fetchone()
-            if row is None:
-                return None
-            return RequestRecord(
-                request_id=row[0],
-                user_text=row[1],
-                status=row[2],
-                provider=row[3],
-                model=row[4],
-                latency_ms=row[5],
-                result_json=row[6],
-                error_kind=row[7],
-                created_at=row[8],
-            )
+            return self._row_to_record(row) if row else None
         finally:
             if close_conn:
                 conn.close()
@@ -127,26 +150,13 @@ class SQLiteStorage(BaseStorage):
         try:
             rows = conn.execute(
                 """
-                SELECT request_id, user_text, status, provider, model,
-                       latency_ms, result_json, error_kind, created_at
+                SELECT request_id, user_text, status, provider, provider_kind, model,
+                       latency_ms, cached, result_json, edited_json, confirmed, error_kind, created_at
                 FROM coach_requests ORDER BY created_at DESC LIMIT ?
                 """,
                 (limit,),
             ).fetchall()
-            return [
-                RequestRecord(
-                    request_id=row[0],
-                    user_text=row[1],
-                    status=row[2],
-                    provider=row[3],
-                    model=row[4],
-                    latency_ms=row[5],
-                    result_json=row[6],
-                    error_kind=row[7],
-                    created_at=row[8],
-                )
-                for row in rows
-            ]
+            return [self._row_to_record(r) for r in rows]
         finally:
             if close_conn:
                 conn.close()

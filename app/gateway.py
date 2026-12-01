@@ -1,4 +1,7 @@
 from pathlib import Path
+import random
+import threading
+import time
 from app.budget import BudgetTracker
 from app.models import AppError, ProviderRequest, ProviderResult
 from app.providers.base import BaseProvider
@@ -7,6 +10,49 @@ from app.providers.openai_compat import OpenAICompatProvider
 from app.providers.recorded import RecordedProvider
 from app.settings import Settings
 from app.telemetry import TelemetryLogger
+
+BREAKER_ERRORS = {
+    "timeout",
+    "rate_limit",
+    "unavailable",
+    "provider_unavailable",
+    "mid_stream_error",
+}
+
+
+class CircuitBreaker:
+    def __init__(self, threshold: int = 3, cooldown_s: float = 30.0) -> None:
+        self.threshold = threshold
+        self.cooldown_s = cooldown_s
+        self.failures = 0
+        self.opened_at: float | None = None
+
+    @property
+    def state(self) -> str:
+        if self.opened_at is None:
+            return "closed"
+        if time.monotonic() - self.opened_at >= self.cooldown_s:
+            return "half_open"
+        return "open"
+
+    def allow_request(self) -> bool:
+        return self.state in ("closed", "half_open")
+
+    def record_success(self) -> bool:
+        was_open = self.opened_at is not None
+        self.failures = 0
+        self.opened_at = None
+        return was_open
+
+    def record_failure(self, error_kind: str) -> bool:
+        if error_kind not in BREAKER_ERRORS:
+            return False
+        self.failures += 1
+        if self.failures >= self.threshold:
+            just_opened = self.opened_at is None
+            self.opened_at = time.monotonic()
+            return just_opened
+        return False
 
 
 class LLMGateway:
@@ -17,6 +63,11 @@ class LLMGateway:
             limit_usd=settings.budget_daily_usd,
             storage_file=str(Path(settings.db_path).parent / "budget.json"),
         )
+        self.breaker = CircuitBreaker(
+            threshold=settings.breaker_threshold,
+            cooldown_s=settings.breaker_cooldown_s,
+        )
+        self.semaphore = threading.BoundedSemaphore(settings.max_concurrency)
         self.provider = self._build_provider(settings)
 
     def _build_provider(self, settings: Settings) -> BaseProvider:
@@ -51,37 +102,128 @@ class LLMGateway:
             )
         raise AppError("unknown_provider", f"Unknown provider {settings.llm_provider}", False, 500)
 
-    def call(self, request: ProviderRequest) -> ProviderResult:
+    def _provider_kind(self) -> str:
+        if self.settings.llm_provider in ("mock", "recorded"):
+            return self.settings.llm_provider
+        return "main"
+
+    def call(
+        self,
+        request: ProviderRequest,
+        deadline: float | None = None,
+    ) -> ProviderResult:
         self.budget.check_budget()
-        self.telemetry.log(
-            request.request_id,
-            "gateway",
-            "provider_call_start",
-            provider=self.settings.llm_provider,
-            model=request.model,
-        )
-        try:
-            result = self.provider.generate(request)
-        except AppError as err:
+        if not self.breaker.allow_request():
             self.telemetry.log(
                 request.request_id,
                 "gateway",
-                "provider_call_error",
-                error_kind=err.kind,
-                retryable=err.retryable,
+                "breaker_rejected",
+                level="WARNING",
+                breaker=self.breaker.state,
+                provider=self.settings.llm_provider,
             )
-            raise
+            raise AppError(
+                kind="breaker_open",
+                message="Provider circuit breaker is open",
+                retryable=True,
+                status_code=503,
+                retry_after=int(self.settings.breaker_cooldown_s),
+            )
 
-        if result.cost_usd > 0:
-            self.budget.record_cost(result.cost_usd)
+        if not self.semaphore.acquire(timeout=1.0):
+            raise AppError(
+                kind="concurrency_limit",
+                message="Too many concurrent model requests",
+                retryable=True,
+                status_code=429,
+                retry_after=2,
+            )
 
-        self.telemetry.log(
-            request.request_id,
-            "gateway",
-            "provider_call_success",
-            model=result.model,
-            input_tokens=result.input_tokens,
-            output_tokens=result.output_tokens,
-            cost_usd=result.cost_usd,
-        )
-        return result
+        effective_deadline = deadline or (time.monotonic() + self.settings.total_deadline_s)
+        max_attempts = max(1, self.settings.max_retries)
+        last_err: AppError | None = None
+
+        try:
+            for attempt in range(1, max_attempts + 1):
+                remaining = effective_deadline - time.monotonic()
+                if remaining <= 0.05:
+                    raise AppError("timeout", "Request deadline exceeded", True, 504)
+                req_attempt = request.model_copy()
+                req_attempt.timeout_s = min(request.timeout_s, remaining)
+                req_attempt.connect_timeout_s = min(self.settings.connect_timeout_s, remaining)
+                started = time.perf_counter()
+                self.telemetry.log(
+                    request.request_id,
+                    "gateway",
+                    "provider_call_start",
+                    provider=self.settings.llm_provider,
+                    model=request.model,
+                    attempt=attempt,
+                )
+                try:
+                    result = self.provider.generate(req_attempt)
+                    dur_ms = int((time.perf_counter() - started) * 1000)
+                    if self.breaker.record_success():
+                        self.telemetry.log(
+                            request.request_id,
+                            "gateway",
+                            "breaker_closed",
+                            level="WARNING",
+                            breaker="closed",
+                        )
+                    if result.cost_usd > 0:
+                        self.budget.record_cost(result.cost_usd)
+                    result.provider_kind = self._provider_kind()
+                    result.attempts = attempt
+                    self.telemetry.log(
+                        request.request_id,
+                        "gateway",
+                        "provider_call_success",
+                        provider=self.settings.llm_provider,
+                        provider_kind=result.provider_kind,
+                        model=result.model,
+                        attempt=attempt,
+                        duration_ms=dur_ms,
+                        status="ok",
+                        input_tokens=result.input_tokens,
+                        output_tokens=result.output_tokens,
+                        cost_usd=result.cost_usd,
+                    )
+                    return result
+                except AppError as err:
+                    dur_ms = int((time.perf_counter() - started) * 1000)
+                    last_err = err
+                    just_opened = self.breaker.record_failure(err.kind)
+                    self.telemetry.log(
+                        request.request_id,
+                        "gateway",
+                        "provider_call_error",
+                        level="WARNING" if err.retryable else "ERROR",
+                        provider=self.settings.llm_provider,
+                        model=request.model,
+                        attempt=attempt,
+                        duration_ms=dur_ms,
+                        status="error",
+                        error_kind=err.kind,
+                        retryable=err.retryable,
+                        breaker=self.breaker.state,
+                    )
+                    if just_opened:
+                        self.telemetry.log(
+                            request.request_id,
+                            "gateway",
+                            "breaker_opened",
+                            level="WARNING",
+                            breaker="open",
+                        )
+                    if not err.retryable or attempt >= max_attempts or self.breaker.state == "open":
+                        raise
+                    base_wait = err.retry_after if err.retry_after else (0.05 * (2 ** (attempt - 1)))
+                    pause = min(base_wait + random.uniform(0.0, 0.02), 0.5)
+                    if time.monotonic() + pause >= effective_deadline:
+                        raise
+                    time.sleep(pause)
+            assert last_err is not None
+            raise last_err
+        finally:
+            self.semaphore.release()
