@@ -51,7 +51,7 @@ class OpenAICompatProvider(BaseProvider):
             kwargs["response_format"] = {
                 "type": "json_schema",
                 "json_schema": {
-                    "name": "coach_structured_output",
+                    "name": request.schema_name,
                     "schema": request.response_schema,
                     "strict": False,
                 },

@@ -7,9 +7,11 @@ from app.models import (
     CoachStructuredOutput,
     DrillItem,
     MotivationSpeech,
+    NewsCuratedOutput,
     ProviderRequest,
     ProviderResult,
     RuleExplanation,
+    TranslatedNewsItem,
     WarmupCooldownBlock,
     WorkoutPlan,
 )
@@ -559,13 +561,46 @@ class MockProvider(BaseProvider):
             ),
         )
 
+    def _build_news_output(self, request: ProviderRequest) -> NewsCuratedOutput:
+        raw_items: list[dict] = []
+        prompt = request.system_prompt
+        start = prompt.find("<<<")
+        end = prompt.find(">>>", start + 3) if start != -1 else -1
+        if start != -1 and end != -1:
+            block = prompt[start + 3 : end].strip()
+            try:
+                parsed = json.loads(block)
+                if isinstance(parsed, list):
+                    raw_items = [x for x in parsed if isinstance(x, dict)]
+            except json.JSONDecodeError:
+                raw_items = []
+
+        items = [
+            TranslatedNewsItem(
+                index=int(it.get("index", idx)),
+                title_uk=str(it.get("title") or f"Новина #{idx + 1}").strip(),
+                summary_uk=str(it.get("summary") or "").strip(),
+            )
+            for idx, it in enumerate(raw_items)
+        ]
+        sources = list(dict.fromkeys(str(it.get("source", "")) for it in raw_items if it.get("source")))
+        src_str = ", ".join(sources[:4]) if sources else "перевірених джерел"
+        digest = (
+            f"ШІ опрацював {len(items)} футбольних новин із {src_str}. "
+            f"Огляд сформовано через шлюз у захищеному режимі."
+        )
+        return NewsCuratedOutput(digest=digest, items=items)
+
     def generate(self, request: ProviderRequest) -> ProviderResult:
         if self.delay_ms > 0:
             time.sleep(self.delay_ms / 1000.0)
         failed = self._maybe_fail(request.model)
         if failed is not None:
             return failed
-        output = self._build_output(request)
+        if request.schema_name == "news_curated_output":
+            output = self._build_news_output(request)
+        else:
+            output = self._build_output(request)
         payload = json.dumps(output.model_dump(), ensure_ascii=False)
         return ProviderResult(
             text=payload,

@@ -256,11 +256,19 @@ def create_app(
     gateway = LLMGateway(cfg, telemetry)
     orchestrator = CoachOrchestrator(cfg, gateway, telemetry)
     service = CoachService(cfg, orchestrator, db, telemetry)
-    news_service = NewsService(db_path=cfg.db_path, live_enabled=cfg.news_live_enabled, settings=cfg)
+    news_service = NewsService(
+        db_path=cfg.db_path,
+        live_enabled=cfg.news_live_enabled,
+        settings=cfg,
+        gateway=gateway,
+        telemetry=telemetry,
+    )
     started_at = time.monotonic()
 
     application = FastAPI(title="Pocket Football Coach API", version=cfg.app_version)
     application.state.service = service
+    application.state.news_service = news_service
+    application.state.gateway = gateway
     application.state.telemetry = telemetry
 
     @application.middleware("http")
@@ -365,8 +373,12 @@ def create_app(
         )
 
     @application.get("/api/news")
-    async def get_news(user_id: str = "default", limit: int = 6) -> dict:
-        return news_service.get_news(user_id=user_id, limit=max(1, min(limit, 20)))
+    async def get_news(request: Request, user_id: str = "default", limit: int = 6) -> dict:
+        return news_service.get_news(
+            user_id=user_id,
+            limit=max(1, min(limit, 20)),
+            request_id=request.state.request_id,
+        )
 
     @application.get("/api/news/prefs/{user_id}")
     async def get_news_prefs(user_id: str) -> dict:

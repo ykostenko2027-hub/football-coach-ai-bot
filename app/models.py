@@ -87,6 +87,19 @@ class CoachStructuredOutput(BaseModel):
     missing_info: str | None = None
 
 
+class TranslatedNewsItem(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    index: int = Field(..., ge=0)
+    title_uk: str = Field(..., min_length=1)
+    summary_uk: str = ""
+
+
+class NewsCuratedOutput(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    digest: str = Field(..., min_length=1)
+    items: list[TranslatedNewsItem] = Field(default_factory=list)
+
+
 class KnowledgeHit(BaseModel):
     doc_id: str
     category: str
@@ -142,6 +155,7 @@ class ProviderRequest(BaseModel):
     temperature: float = 0.2
     max_tokens: int = 1024
     response_schema: dict[str, Any] | None = None
+    schema_name: str = "coach_structured_output"
     detected_intent: str | None = None
     kb_hits: list[KnowledgeHit] = Field(default_factory=list)
     live_facts: list[str] = Field(default_factory=list)

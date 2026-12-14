@@ -155,7 +155,9 @@ def format_sources_message(sources: list[dict]) -> str:
         lines.append(
             f'✅ <a href="{url}"><b>{name}</b></a> — {html.escape(s["region"])} <i>({html.escape(s["trust_tier"])})</i>'
         )
-    lines.append("\nШІ парсить і підбирає новини виключно з цих перевірених джерел.")
+    lines.append(
+        "\nБот збирає новини виключно з цих перевірених джерел, а ШІ перекладає їх українською й готує короткий дайджест."
+    )
     return "\n".join(lines)
 
 
@@ -545,7 +547,13 @@ def create_bot_runtime(settings: Settings | None = None) -> tuple[Bot, Dispatche
     gateway = LLMGateway(cfg, telemetry)
     orchestrator = CoachOrchestrator(cfg, gateway, telemetry)
     coach_service = CoachService(cfg, orchestrator, storage, telemetry)
-    news_service = NewsService(db_path=cfg.db_path, live_enabled=cfg.news_live_enabled, settings=cfg)
+    news_service = NewsService(
+        db_path=cfg.db_path,
+        live_enabled=cfg.news_live_enabled,
+        settings=cfg,
+        gateway=gateway,
+        telemetry=telemetry,
+    )
 
     bot = Bot(
         token=cfg.telegram_bot_token,
