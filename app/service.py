@@ -235,6 +235,7 @@ class CoachService:
         mode_str = "mock" if self.settings.llm_provider in ("mock", "recorded") else "real"
         breaker_state = self.orchestrator.gateway.breaker.state
         kb_count = self.orchestrator.kb.count()
+        kb_stats = self.orchestrator.kb.vector_stats()
         status_str = "ok" if (storage_ok and breaker_state != "open" and kb_count > 0) else "degraded"
         return HealthResponse(
             status=status_str,
@@ -248,6 +249,9 @@ class CoachService:
             extra={
                 "ifab_index": "loaded" if kb_count > 0 else "not_loaded",
                 "kb_docs": str(kb_count),
+                "ifab_laws": str(kb_stats["ifab_laws_covered"]),
+                "vector_docs": str(kb_stats["indexed_vectors"]),
+                "embedding_model": self.settings.embedding_model,
             },
             uptime_s=uptime_s,
         )

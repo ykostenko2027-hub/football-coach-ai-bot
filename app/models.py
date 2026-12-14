@@ -94,6 +94,7 @@ class KnowledgeHit(BaseModel):
     snippet: str
     analogy: str = ""
     score: float
+    law_number: int | None = None
 
 
 class CoachEditRequest(BaseModel):

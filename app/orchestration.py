@@ -3,6 +3,7 @@ import re
 import time
 from pathlib import Path
 from app.cache import TTLCache
+from app.embeddings import GeminiEmbeddingClient
 from app.football_facts import FootballFactsResolver
 from app.gateway import LLMGateway
 from app.knowledge import FootballKnowledgeBase
@@ -183,6 +184,26 @@ def render_prompt(
     return rendered.replace("{{ user_text }}", safe)
 
 
+IFAB_LAW_RE = re.compile(
+    r"(?<!\w)(?:правил(?:о|а|у|і|ом|ами|ах)?|law|laws|rule|rules)\s*(?:№\s*)?(\d{1,3})(?:\s*[-–—]\s*(\d{1,3}))?",
+    re.IGNORECASE,
+)
+
+
+def extract_ifab_law_numbers(text: str) -> list[int]:
+    found: list[int] = []
+    for match in IFAB_LAW_RE.finditer(text):
+        start = int(match.group(1))
+        end = int(match.group(2)) if match.group(2) else start
+        if end >= start and end - start <= 20:
+            found.extend(range(start, end + 1))
+        else:
+            found.append(start)
+            if match.group(2):
+                found.append(end)
+    return found
+
+
 def check_guardrails(text: str) -> str | None:
     t = text.lower()
     if any(p.search(t) for p in INJECTION_PATTERNS):
@@ -193,7 +214,11 @@ def check_guardrails(text: str) -> str | None:
     return None
 
 
-def validate_output(raw: str, user_text: str) -> CoachStructuredOutput:
+def validate_output(
+    raw: str,
+    user_text: str,
+    kb_hits: list[KnowledgeHit] | None = None,
+) -> CoachStructuredOutput:
     out = CoachStructuredOutput.model_validate_json(raw)
     blocks = {
         "training": out.workout_plan,
@@ -206,19 +231,45 @@ def validate_output(raw: str, user_text: str) -> CoachStructuredOutput:
     if out.mode == "training" and out.workout_plan:
         plan = out.workout_plan
         asked = extract_minutes(user_text)
-        if asked:
-            plan.total_minutes = clamp_workout_minutes(asked)
+        expected_total = clamp_workout_minutes(asked) if asked else plan.total_minutes
+        if plan.total_minutes != expected_total:
+            raise ValueError(
+                f"workout_plan.total_minutes is {plan.total_minutes}, expected {expected_total}"
+            )
         fixed = plan.warmup.duration_minutes + plan.cooldown.duration_minutes
-        work = plan.total_minutes - fixed
-        if work < len(plan.drills):
-            raise ValueError("total_minutes too small for warmup, drills and cooldown")
-        share, rest = divmod(work, len(plan.drills))
+        drills_sum = sum(d.duration_minutes for d in plan.drills)
+        actual_total = fixed + drills_sum
+        if actual_total != expected_total:
+            raise ValueError(
+                f"warmup ({plan.warmup.duration_minutes}) + drills ({drills_sum}) + "
+                f"cooldown ({plan.cooldown.duration_minutes}) = {actual_total}, expected {expected_total}"
+            )
         for i, d in enumerate(plan.drills):
             d.order = i + 1
-            d.duration_minutes = share + (1 if i < rest else 0)
     if out.mode == "rule_explanation" and out.rule_explanation:
-        if not re.search(r"\d", out.rule_explanation.official_ifab_rule):
-            raise ValueError("official_ifab_rule must contain the IFAB law number")
+        law_nums = extract_ifab_law_numbers(out.rule_explanation.official_ifab_rule)
+        if not law_nums:
+            raise ValueError("official_ifab_rule must cite an IFAB law number (1..17)")
+        invalid = [n for n in law_nums if n < 1 or n > 17]
+        if invalid:
+            raise ValueError(f"IFAB law number must be between 1 and 17, got {invalid}")
+        if kb_hits:
+            rule_hits = [
+                h for h in kb_hits
+                if h.category == "rule_explanation" and h.law_number is not None
+            ]
+            if rule_hits:
+                top = rule_hits[0]
+                second_score = rule_hits[1].score if len(rule_hits) > 1 else 0.0
+                if top.score >= 0.45 and (len(rule_hits) == 1 or top.score - second_score >= 0.15):
+                    expected_laws = {top.law_number}
+                else:
+                    expected_laws = {h.law_number for h in rule_hits}
+                if not (set(law_nums) & expected_laws):
+                    raise ValueError(
+                        f"official_ifab_rule cites law(s) {sorted(set(law_nums))}, "
+                        f"expected one of {sorted(expected_laws)} from IFAB KB"
+                    )
     return out
 
 
@@ -284,7 +335,21 @@ class CoachOrchestrator:
         self.telemetry = telemetry
         self.meta, self.body = load_prompt()
         self.cache = TTLCache(ttl_s=settings.cache_ttl_s)
-        self.kb = kb or FootballKnowledgeBase(db_path=settings.db_path)
+        embedder = None
+        if (
+            kb is None
+            and settings.embeddings_enabled
+            and settings.llm_provider in ("gemini", "openai_compat")
+            and settings.llm_api_key.strip()
+        ):
+            embedder = GeminiEmbeddingClient(
+                api_key=settings.llm_api_key,
+                base_url=settings.llm_base_url,
+                model=settings.embedding_model,
+                dimensions=settings.embedding_dimensions,
+                timeout_s=min(4.0, settings.llm_timeout_s),
+            )
+        self.kb = kb or FootballKnowledgeBase(db_path=settings.db_path, embedder=embedder)
         self.facts = FootballFactsResolver(live_enabled=settings.live_facts_enabled)
 
     def _request(
@@ -460,7 +525,7 @@ class CoachOrchestrator:
         result.detected_intent = intent
         result.sources = hits
         try:
-            validated = validate_output(result.text, user_text)
+            validated = validate_output(result.text, user_text, kb_hits=hits)
             self.cache.set(cache_key, validated.model_copy(deep=True))
             return validated, result, False, None
         except ValueError as exc:
@@ -479,7 +544,7 @@ class CoachOrchestrator:
             result.detected_intent = intent
             result.sources = hits
             try:
-                validated = validate_output(result.text, user_text)
+                validated = validate_output(result.text, user_text, kb_hits=hits)
                 self.cache.set(cache_key, validated.model_copy(deep=True))
                 return validated, result, False, None
             except ValueError as exc2:

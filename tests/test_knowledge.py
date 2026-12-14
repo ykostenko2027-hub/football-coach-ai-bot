@@ -22,11 +22,19 @@ def _cfg(tmp_path: Path, **kw) -> Settings:
 def test_sqlite_kb_table_synced(tmp_path: Path) -> None:
     db_file = str(tmp_path / "kb.db")
     kb = FootballKnowledgeBase(db_path=db_file)
-    assert kb.count() >= 12
+    assert kb.count() >= 28
+    assert kb.ifab_law_numbers() == list(range(1, 18))
+    stats = kb.vector_stats()
+    assert stats["indexed_vectors"] == kb.count()
+    assert stats["ifab_laws_covered"] == 17
     conn = sqlite3.connect(db_file)
     try:
         cnt = conn.execute("SELECT COUNT(*) FROM kb_documents").fetchone()[0]
+        vec_cnt = conn.execute(
+            "SELECT COUNT(*) FROM kb_documents WHERE length(embedding_json) > 10"
+        ).fetchone()[0]
         assert cnt == kb.count()
+        assert vec_cnt == kb.count()
     finally:
         conn.close()
 
@@ -36,12 +44,64 @@ def test_intent_detection_and_slang() -> None:
     assert detect_intent("чи дають гірчичник за зрив атаки у центрі?") == "rule_explanation"
     assert detect_intent("налаштуй на гру в стилі Анчелотті") == "motivation"
     assert detect_intent("як правильно грати опорнику в центрі поля?") == "chat"
+    assert detect_intent("Як варто бити штрафний удар на точність?") == "training"
+    assert detect_intent("Як уникнути травм на тренуванні з футболу?") == "chat"
+    assert detect_intent("Чи зарахують гол після відскоку від штанги, якщо гравець був в офсайді?") == "rule_explanation"
+
+
+def test_reviewer_hard_rag_cases(tmp_path: Path) -> None:
+    kb = FootballKnowledgeBase(db_path=str(tmp_path / "hard.db"))
+
+    intent_fk, hits_fk = kb.search("Як варто бити штрафний удар на точність?", top_k=3)
+    assert intent_fk == "training"
+    assert hits_fk[0].doc_id == "train_free_kick_technique"
+    assert all(h.doc_id != "ifab_12_handball" for h in hits_fk)
+
+    intent_off, hits_off = kb.search(
+        "Чи зарахують гол після відскоку від штанги, якщо гравець був в офсайді?",
+        top_k=3,
+    )
+    assert intent_off == "rule_explanation"
+    assert hits_off[0].doc_id == "ifab_11_offside"
+    assert hits_off[0].law_number == 11
+
+
+def test_hybrid_vector_search_and_offline_fallback(tmp_path: Path) -> None:
+    class StubEmbedder:
+        def __init__(self, target_vec: list[float] | None) -> None:
+            self.target_vec = target_vec
+
+        def embed_texts(self, texts: list[str]) -> list[list[float]] | None:
+            return None
+
+        def embed_query(self, text: str) -> list[float] | None:
+            return self.target_vec
+
+    base_kb = FootballKnowledgeBase(db_path=str(tmp_path / "vec.db"))
+    offside_doc = next(d for d in base_kb.docs if d["doc_id"] == "ifab_11_offside")
+    assert offside_doc["embedding"] is not None
+
+    vec_kb = FootballKnowledgeBase(
+        db_path=str(tmp_path / "vec2.db"),
+        embedder=StubEmbedder(offside_doc["embedding"]),
+    )
+    _, hits = vec_kb.search("спірний момент з офсайдом після штанги", top_k=3)
+    assert hits[0].doc_id == "ifab_11_offside"
+
+    fallback_kb = FootballKnowledgeBase(
+        db_path=str(tmp_path / "vec3.db"),
+        embedder=StubEmbedder(None),
+    )
+    _, fallback_hits = fallback_kb.search("офсайд після відскоку від штанги", top_k=3)
+    assert fallback_hits[0].doc_id == "ifab_11_offside"
 
 
 def test_rag_benchmark_recall_above_90_percent(tmp_path: Path) -> None:
     report = evaluate_rag(db_path=str(tmp_path / "bench.db"))
-    assert report["recall_at_3"] >= 0.9
-    assert report["intent_accuracy"] >= 0.9
+    assert report["total_cases"] >= 20
+    assert report["recall_at_1"] >= 0.95
+    assert report["recall_at_3"] >= 0.95
+    assert report["intent_accuracy"] >= 0.95
 
 
 def test_grounded_rules_and_tactics_in_chat(tmp_path: Path) -> None:

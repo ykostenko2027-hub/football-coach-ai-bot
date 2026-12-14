@@ -263,6 +263,130 @@ class MockProvider(BaseProvider):
             ]
             return sets[v]
 
+        if doc_id == "train_free_kick_technique":
+            sets = [
+                (
+                    f"Штрафний удар на точність ({total} хв)",
+                    [
+                        DrillItem(
+                            order=1,
+                            name="Обвідний удар внутрішньою частиною підйому над умовною стінкою",
+                            duration_minutes=d1,
+                            reps_or_intensity="3 серії по 5 ударів",
+                            technique_tip="Розбіг під кутом 35–45°, проводь стопу по дузі навколо м'яча.",
+                        ),
+                        DrillItem(
+                            order=2,
+                            name="Прицільний удар «щічкою» у верхній і нижній кут із 18–20 м",
+                            duration_minutes=d2,
+                            reps_or_intensity="3 серії по 5 ударів",
+                            technique_tip="Опорна нога за 15–20 см збоку від м'яча, погляд на точку контакту.",
+                        ),
+                    ],
+                ),
+                (
+                    f"Стандарти та підкрутка ({total} хв)",
+                    [
+                        DrillItem(
+                            order=1,
+                            name="Перекидання стінки в ближній кут із м'якою підкруткою",
+                            duration_minutes=d1,
+                            reps_or_intensity="15 ударів із паузою 20 с",
+                            technique_tip="Нахили корпус трохи вбік опорної ноги, щоб задати високу траєкторію.",
+                        ),
+                        DrillItem(
+                            order=2,
+                            name="Силовий удар «наклбол» по центру м'яча з короткого розбігу",
+                            duration_minutes=d2,
+                            reps_or_intensity="12 ударів",
+                            technique_tip="Жорстко заблокуй гомілкостоп і різко зупини ногу після контакту.",
+                        ),
+                    ],
+                ),
+                (
+                    f"Точність зі стандартних положень ({total} хв)",
+                    [
+                        DrillItem(
+                            order=1,
+                            name="Удари з 16–22 м по мішенях у кутах воріт",
+                            duration_minutes=d1,
+                            reps_or_intensity="4 серії по 4 удари",
+                            technique_tip="Вибери конкретну точку над стінкою ще до початку розбігу.",
+                        ),
+                        DrillItem(
+                            order=2,
+                            name="Зміна точки удару: лівий півфланг, центр і правий півфланг",
+                            duration_minutes=d2,
+                            reps_or_intensity="12 ударів із 3 точок",
+                            technique_tip="Зберігай однаковий ритм розбігу незалежно від кута до воріт.",
+                        ),
+                    ],
+                ),
+            ]
+            return sets[v]
+
+        if doc_id == "train_endurance_agility":
+            sets = [
+                (
+                    f"Витривалість і контроль на втомі ({total} хв)",
+                    [
+                        DrillItem(
+                            order=1,
+                            name="Човникове ведення м'яча 15–30 м зі зміною темпу",
+                            duration_minutes=d1,
+                            reps_or_intensity="6 інтервалів із паузою 60 с",
+                            technique_tip="На розвороті ховай м'яч підошвою і виходь на перших двох кроках.",
+                        ),
+                        DrillItem(
+                            order=2,
+                            name="Серії точних передач і контролю м'яча на високому пульсі",
+                            duration_minutes=d2,
+                            reps_or_intensity="4 серії по 3 хв",
+                            technique_tip="Тримай м'який перший дотик і підіймай погляд навіть на фоні втоми.",
+                        ),
+                    ],
+                ),
+                (
+                    f"Ігрова витривалість із м'ячем ({total} хв)",
+                    [
+                        DrillItem(
+                            order=1,
+                            name="Інтервальний дриблінг по квадрату з прискореннями",
+                            duration_minutes=d1,
+                            reps_or_intensity="8 циклів по 45 с / 45 с",
+                            technique_tip="Чергуй роботу правою та лівою ногою на кожному відрізку.",
+                        ),
+                        DrillItem(
+                            order=2,
+                            name="Довгий контроль у русі з різкою зміною напрямку на 180°",
+                            duration_minutes=d2,
+                            reps_or_intensity="5 серій",
+                            technique_tip="Знижуй центр ваги перед кожним розворотом.",
+                        ),
+                    ],
+                ),
+                (
+                    f"Аеробний темп та техніка ({total} хв)",
+                    [
+                        DrillItem(
+                            order=1,
+                            name="Неперервне ведення зі зміною ритму (легкий біг + ривок)",
+                            duration_minutes=d1,
+                            reps_or_intensity="6 серій",
+                            technique_tip="Слідкуй за рівним диханням під час відновлювального відрізка.",
+                        ),
+                        DrillItem(
+                            order=2,
+                            name="Точні передачі в ціль одразу після човникового ривка",
+                            duration_minutes=d2,
+                            reps_or_intensity="5 серій по 6 повторень",
+                            technique_tip="Стабілізуй опорну ногу перед передачею, не поспішай з ударом.",
+                        ),
+                    ],
+                ),
+            ]
+            return sets[v]
+
         wall_sets = [
             (
                 f"Експрес-тренування біля стіни ({total} хв)",
@@ -332,8 +456,9 @@ class MockProvider(BaseProvider):
         train_hit = next((h for h in request.kb_hits if h.category == "training"), None)
         chat_hit = next((h for h in request.kb_hits if h.category == "chat"), None)
 
-        if intent == "rule_explanation" or any(
-            k in text_lower for k in ("офсайд", "правило", "правила", "правилам", "рукою", "пенальт", "фол")
+        if intent == "rule_explanation" or (
+            intent is None
+            and any(k in text_lower for k in ("офсайд", "правило", "правила", "правилам", "рукою", "пенальт", "фол"))
         ):
             if rule_hit:
                 extra_tips = [
@@ -363,8 +488,9 @@ class MockProvider(BaseProvider):
                 ),
             )
 
-        if intent == "motivation" or any(
-            k in text_lower for k in ("мотив", "настрой", "налаштуй", "клопп", "гвардіол")
+        if intent == "motivation" or (
+            intent is None
+            and any(k in text_lower for k in ("мотив", "настрой", "налаштуй", "клопп", "гвардіол"))
         ):
             persona, speech, slogan = self._select_persona(text_lower, v)
             return CoachStructuredOutput(
@@ -376,15 +502,12 @@ class MockProvider(BaseProvider):
                 ),
             )
 
-        if request.live_facts and intent == "chat":
-            return CoachStructuredOutput(
-                mode="chat",
-                answer=" ".join(request.live_facts),
-            )
-
-        if intent == "chat" and not any(
-            k in text_lower for k in ("хв", "м'яч", "мяч", "мнєч", "трен", "стін", "вправ", "руханк")
-        ):
+        if intent == "chat":
+            if request.live_facts:
+                return CoachStructuredOutput(
+                    mode="chat",
+                    answer=" ".join(request.live_facts),
+                )
             if chat_hit:
                 answer = f"{chat_hit.snippet} Головний орієнтир: {chat_hit.analogy}"
             elif request.kb_hits:

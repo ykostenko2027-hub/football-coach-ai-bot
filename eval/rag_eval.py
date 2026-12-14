@@ -1,9 +1,17 @@
+import argparse
 import json
+from app.embeddings import GeminiEmbeddingClient
 from app.knowledge import FootballKnowledgeBase
+from app.settings import load_settings
 
 RAG_BENCHMARK_CASES = [
     {
         "query": "Захисник випадково зрізав м'яч, а нападник стояв за спинами — чи буде поза грою?",
+        "expected_intent": "rule_explanation",
+        "expected_doc": "ifab_11_offside",
+    },
+    {
+        "query": "Чи зарахують гол після відскоку від штанги, якщо гравець був в офсайді?",
         "expected_intent": "rule_explanation",
         "expected_doc": "ifab_11_offside",
     },
@@ -18,19 +26,69 @@ RAG_BENCHMARK_CASES = [
         "expected_doc": "ifab_12_fouls_cards",
     },
     {
+        "query": "Захисник віддав пас ногою назад воротарю, і той забрав м'яч у руки",
+        "expected_intent": "rule_explanation",
+        "expected_doc": "ifab_12_backpass",
+    },
+    {
+        "query": "На якій відстані має стояти стінка під час штрафного удару і коли піднята рука арбітра?",
+        "expected_intent": "rule_explanation",
+        "expected_doc": "ifab_13_free_kicks",
+    },
+    {
         "query": "Пробив пенальті в штангу і сам добив у порожні ворота без дотику кіпера",
         "expected_intent": "rule_explanation",
         "expected_doc": "ifab_14_penalty",
     },
     {
-        "query": "Захисник віддав пас ногою назад воротарю, і той забрав м'яч у руки",
+        "query": "Чи зарахують гол, якщо кинути м'яч з ауту напряму у ворота?",
         "expected_intent": "rule_explanation",
-        "expected_doc": "ifab_15_16_17_restarts",
+        "expected_doc": "ifab_15_throw_in",
     },
     {
-        "query": "У яких випадках втручається система VAR і коли м'яч вважається голом?",
+        "query": "Чи можна приймати пас всередині власного штрафного після удару від воріт?",
         "expected_intent": "rule_explanation",
-        "expected_doc": "ifab_08_10_kickoff_var",
+        "expected_doc": "ifab_16_goal_kick",
+    },
+    {
+        "query": "Чи зарахують гол напряму з кутового удару і чи буває там офсайд?",
+        "expected_intent": "rule_explanation",
+        "expected_doc": "ifab_17_corner_kick",
+    },
+    {
+        "query": "У яких випадках втручається система VAR і коли працює принцип переваги?",
+        "expected_intent": "rule_explanation",
+        "expected_doc": "ifab_05_referee",
+    },
+    {
+        "query": "Які офіційні розміри футбольних воріт та штрафного майданчика?",
+        "expected_intent": "rule_explanation",
+        "expected_doc": "ifab_01_field",
+    },
+    {
+        "query": "Скільки замін дозволено у матчі і який мінімум гравців на полі?",
+        "expected_intent": "rule_explanation",
+        "expected_doc": "ifab_03_players",
+    },
+    {
+        "query": "Чи можна грати у сережках, якщо заклеїти їх пластиром?",
+        "expected_intent": "rule_explanation",
+        "expected_doc": "ifab_04_equipment",
+    },
+    {
+        "query": "Що робить арбітр, якщо м'яч влучив у нього і змінив володіння?",
+        "expected_intent": "rule_explanation",
+        "expected_doc": "ifab_08_start_restart",
+    },
+    {
+        "query": "Чи переносяться жовті картки з основного часу на серію післяматчевих пенальті?",
+        "expected_intent": "rule_explanation",
+        "expected_doc": "ifab_10_outcome",
+    },
+    {
+        "query": "Як варто бити штрафний удар на точність?",
+        "expected_intent": "training",
+        "expected_doc": "train_free_kick_technique",
     },
     {
         "query": "йоу є мнєч і бетонна стіна 15 хв хочу потренувати прийом шведкою",
@@ -58,6 +116,11 @@ RAG_BENCHMARK_CASES = [
         "expected_doc": "tactics_midfielder_scanning",
     },
     {
+        "query": "Як уникнути травм на тренуванні з футболу?",
+        "expected_intent": "chat",
+        "expected_doc": "tactics_injury_prevention",
+    },
+    {
         "query": "Налаштуй на фінал у стилі Гвардіоли, бо мандраж перед грою",
         "expected_intent": "motivation",
         "expected_doc": "motivation_coaches",
@@ -65,8 +128,19 @@ RAG_BENCHMARK_CASES = [
 ]
 
 
-def evaluate_rag(db_path: str = ":memory:") -> dict:
-    kb = FootballKnowledgeBase(db_path=db_path)
+def evaluate_rag(db_path: str = ":memory:", use_live_embeddings: bool = False) -> dict:
+    embedder = None
+    if use_live_embeddings:
+        s = load_settings()
+        if s.llm_api_key.strip():
+            embedder = GeminiEmbeddingClient(
+                api_key=s.llm_api_key,
+                base_url=s.llm_base_url,
+                model=s.embedding_model,
+                dimensions=s.embedding_dimensions,
+                timeout_s=8.0,
+            )
+    kb = FootballKnowledgeBase(db_path=db_path, embedder=embedder)
     hits_at_1 = 0
     hits_at_3 = 0
     intent_matches = 0
@@ -85,6 +159,8 @@ def evaluate_rag(db_path: str = ":memory:") -> dict:
         details.append(
             {
                 "query": item["query"],
+                "expected_intent": item["expected_intent"],
+                "got_intent": intent,
                 "expected_doc": item["expected_doc"],
                 "top3_docs": found_ids,
                 "hit_at_1": in_top1,
@@ -96,6 +172,7 @@ def evaluate_rag(db_path: str = ":memory:") -> dict:
     total = len(RAG_BENCHMARK_CASES)
     return {
         "total_cases": total,
+        "kb_stats": kb.vector_stats(),
         "recall_at_1": round(hits_at_1 / total, 3),
         "recall_at_3": round(hits_at_3 / total, 3),
         "intent_accuracy": round(intent_matches / total, 3),
@@ -104,7 +181,10 @@ def evaluate_rag(db_path: str = ":memory:") -> dict:
 
 
 def main() -> None:
-    report = evaluate_rag()
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--live", action="store_true")
+    args = parser.parse_args()
+    report = evaluate_rag(use_live_embeddings=args.live)
     print(json.dumps(report, ensure_ascii=False, indent=2))
 
 
