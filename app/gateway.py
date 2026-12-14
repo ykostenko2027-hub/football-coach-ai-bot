@@ -21,7 +21,7 @@ BREAKER_ERRORS = {
 
 
 class CircuitBreaker:
-    def __init__(self, threshold: int = 3, cooldown_s: float = 30.0) -> None:
+    def __init__(self, threshold: int = 5, cooldown_s: float = 15.0) -> None:
         self.threshold = threshold
         self.cooldown_s = cooldown_s
         self.failures = 0
@@ -34,6 +34,12 @@ class CircuitBreaker:
         if time.monotonic() - self.opened_at >= self.cooldown_s:
             return "half_open"
         return "open"
+
+    def remaining_cooldown_s(self) -> int:
+        if self.opened_at is None:
+            return 0
+        rem = self.cooldown_s - (time.monotonic() - self.opened_at)
+        return max(1, int(rem + 0.99))
 
     def allow_request(self) -> bool:
         return self.state in ("closed", "half_open")
@@ -114,6 +120,7 @@ class LLMGateway:
     ) -> ProviderResult:
         self.budget.check_budget()
         if not self.breaker.allow_request():
+            wait_s = self.breaker.remaining_cooldown_s()
             self.telemetry.log(
                 request.request_id,
                 "gateway",
@@ -124,10 +131,10 @@ class LLMGateway:
             )
             raise AppError(
                 kind="breaker_open",
-                message="Provider circuit breaker is open",
+                message=f"ШІ-сервіс тимчасово перевантажений. Спробуй ще раз через {wait_s} с.",
                 retryable=True,
                 status_code=503,
-                retry_after=int(self.settings.breaker_cooldown_s),
+                retry_after=wait_s,
             )
 
         if not self.semaphore.acquire(timeout=1.0):
@@ -193,7 +200,16 @@ class LLMGateway:
                 except AppError as err:
                     dur_ms = int((time.perf_counter() - started) * 1000)
                     last_err = err
-                    just_opened = self.breaker.record_failure(err.kind)
+                    will_retry = err.retryable and attempt < max_attempts
+                    base_wait = err.retry_after if err.retry_after else (0.35 * (2 ** (attempt - 1)))
+                    pause = min(base_wait + random.uniform(0.0, 0.1), 1.5)
+                    if will_retry and time.monotonic() + pause >= effective_deadline:
+                        will_retry = False
+
+                    just_opened = False
+                    if not will_retry:
+                        just_opened = self.breaker.record_failure(err.kind)
+
                     self.telemetry.log(
                         request.request_id,
                         "gateway",
@@ -216,11 +232,7 @@ class LLMGateway:
                             level="WARNING",
                             breaker="open",
                         )
-                    if not err.retryable or attempt >= max_attempts or self.breaker.state == "open":
-                        raise
-                    base_wait = err.retry_after if err.retry_after else (0.05 * (2 ** (attempt - 1)))
-                    pause = min(base_wait + random.uniform(0.0, 0.02), 0.5)
-                    if time.monotonic() + pause >= effective_deadline:
+                    if not will_retry:
                         raise
                     time.sleep(pause)
             assert last_err is not None

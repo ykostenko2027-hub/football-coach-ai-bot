@@ -30,11 +30,11 @@ class Settings(BaseModel):
     llm_timeout_s: float = Field(default=8.0, gt=0)
     connect_timeout_s: float = Field(default=3.0, gt=0)
     total_deadline_s: float = Field(default=15.0, gt=0)
-    max_retries: int = Field(default=2, ge=1, le=5)
+    max_retries: int = Field(default=3, ge=1, le=5)
     max_concurrency: int = Field(default=5, ge=1)
     rate_limit_per_min: int = Field(default=20, ge=1)
-    breaker_threshold: int = Field(default=3, ge=1)
-    breaker_cooldown_s: float = Field(default=30.0, gt=0)
+    breaker_threshold: int = Field(default=5, ge=1)
+    breaker_cooldown_s: float = Field(default=15.0, gt=0)
     cache_ttl_s: int = Field(default=300, ge=0)
     ai_enabled: bool = True
     fallback_enabled: bool = False
@@ -75,11 +75,11 @@ def load_settings() -> Settings:
         llm_timeout_s=float(os.getenv("LLM_TIMEOUT_S", "8.0")),
         connect_timeout_s=float(os.getenv("CONNECT_TIMEOUT_S", "3.0")),
         total_deadline_s=float(os.getenv("TOTAL_DEADLINE_S", "15.0")),
-        max_retries=int(os.getenv("MAX_RETRIES", "2")),
+        max_retries=int(os.getenv("MAX_RETRIES", "3")),
         max_concurrency=int(os.getenv("MAX_CONCURRENCY", "5")),
         rate_limit_per_min=int(os.getenv("RATE_LIMIT_PER_MIN", "20")),
-        breaker_threshold=int(os.getenv("BREAKER_THRESHOLD", "3")),
-        breaker_cooldown_s=float(os.getenv("BREAKER_COOLDOWN_S", "30.0")),
+        breaker_threshold=int(os.getenv("BREAKER_THRESHOLD", "5")),
+        breaker_cooldown_s=float(os.getenv("BREAKER_COOLDOWN_S", "15.0")),
         cache_ttl_s=int(os.getenv("CACHE_TTL_S", "300")),
         ai_enabled=os.getenv("AI_ENABLED", "1").strip() not in ("0", "false", "no"),
         fallback_enabled=os.getenv("FALLBACK_ENABLED", "0").strip() in ("1", "true", "yes"),

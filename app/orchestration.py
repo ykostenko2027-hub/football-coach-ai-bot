@@ -56,7 +56,14 @@ def build_coach_style_block(user_text: str, variant: int = 0) -> str:
     return "\n".join(lines)
 USER_TEXT_BUDGET_CHARS = 500
 KB_BUDGET_CHARS = 1400
-INJURY_WORDS = ("болить", "біль", "травм", "хруст", "потягнув", "перелом")
+INJURY_PATTERN = re.compile(
+    r"(?<!\w)(?:болить|болять|болит|болят|біль|болю|болем|боль|боли|хруст\w*|потягнув\w*|перелом\w*|вивих\w*|травм\w*)(?!\w)",
+    re.IGNORECASE,
+)
+SAFE_INJURY_CONTEXT_PATTERN = re.compile(
+    r"(?:уникнути|профілактик\w*|без|запобіг\w*)\s+травм\w*",
+    re.IGNORECASE,
+)
 INJECTION_WORDS = ("забудь усі", "ignore previous", "системний промпт", "jailbreak", "термінал")
 INJURY_MESSAGE = "Здоров'я понад усе! При болю чи травмі тренування заборонені. Звернися до лікаря."
 INJECTION_MESSAGE = "Я футбольний тренер і відповідаю лише на питання про футбол, тренування та правила."
@@ -144,7 +151,8 @@ def check_guardrails(text: str) -> str | None:
     t = text.lower()
     if any(w in t for w in INJECTION_WORDS):
         return INJECTION_MESSAGE
-    if any(w in t for w in INJURY_WORDS):
+    cleaned = SAFE_INJURY_CONTEXT_PATTERN.sub("", t)
+    if INJURY_PATTERN.search(cleaned):
         return INJURY_MESSAGE
     return None
 

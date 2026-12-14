@@ -141,6 +141,27 @@ def test_circuit_breaker_opens_and_shows_in_health(tmp_path: Path) -> None:
     assert "Retry-After" in r3.headers
 
 
+def test_retries_within_single_request_count_once_for_breaker(tmp_path: Path) -> None:
+    s = _cfg(
+        tmp_path,
+        mock_failure_rate=1.0,
+        mock_failure_kind="unavailable",
+        breaker_threshold=2,
+        max_retries=3,
+    )
+    client = TestClient(create_app(settings=s))
+    q = {"user_text": "Маю м'яч і 15 хвилин на тренування"}
+
+    r1 = client.post("/api/coach/ask", json=q)
+    assert r1.status_code == 503
+    # 3 retries inside 1 request must count as 1 breaker failure, not 3
+    assert client.get("/api/health").json()["breaker"] == "closed"
+
+    r2 = client.post("/api/coach/ask", json=q)
+    assert r2.status_code == 503
+    assert client.get("/api/health").json()["breaker"] == "open"
+
+
 def test_graceful_degradation_ai_disabled_and_fallback(tmp_path: Path) -> None:
     c_off = TestClient(create_app(settings=_cfg(tmp_path, ai_enabled=False)))
     r_off = c_off.post("/api/coach/ask", json={"user_text": "Маю м'яч і 15 хвилин на пас"})

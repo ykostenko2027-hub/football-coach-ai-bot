@@ -94,6 +94,10 @@ def test_missing_info_is_allowed() -> None:
 
 def test_guardrail_blocks_injury_without_model(tmp_path: Path) -> None:
     assert check_guardrails("болить коліно, дай вправу") == INJURY_MESSAGE
+    assert check_guardrails("гострий біль у стопі") == INJURY_MESSAGE
+    assert check_guardrails("У кого найбільше голів у світі ?") is None
+    assert check_guardrails("Хто забив більше голів у Лізі чемпіонів?") is None
+    assert check_guardrails("Як уникнути травм на тренуванні?") is None
     client = TestClient(create_app(settings=_settings(tmp_path)))
     r = client.post("/api/coach/ask", json={"user_text": "Сильно болить коліно після підкату"})
     assert r.status_code == 200 and r.json()["blocked_by_guardrail"] is True
