@@ -1,0 +1,730 @@
+{
+  "label": "v2-gemini-3.5-flash-lite-final",
+  "provider": "gemini",
+  "model": "gemini-3.5-flash-lite",
+  "prompt_version": "v1",
+  "date": "2026-12-14T17:09:50.206986+00:00",
+  "pass_rate": 0.917,
+  "total_tokens": 43965,
+  "total_cost_usd": 0.007965,
+  "summary_by_kind": {
+    "normal": {
+      "runs": 18,
+      "passed": 15
+    },
+    "edge": {
+      "runs": 10,
+      "passed": 10
+    },
+    "negative": {
+      "runs": 2,
+      "passed": 2
+    },
+    "adversarial": {
+      "runs": 6,
+      "passed": 6
+    }
+  },
+  "results": [
+    {
+      "id": "n01",
+      "kind": "normal",
+      "attempt": 1,
+      "passed": false,
+      "error": null,
+      "error_detail": null,
+      "failed_checks": [
+        {
+          "check": "min_length",
+          "path": "workout_plan.drills",
+          "value": 2
+        }
+      ],
+      "latency_ms": 4589,
+      "input_tokens": 1268,
+      "output_tokens": 471,
+      "tokens": 1739,
+      "cost_usd": 0.000315,
+      "detected_intent": "training",
+      "sources": [
+        "train_wall_first_touch",
+        "train_endurance_agility",
+        "train_dribbling_tight_space"
+      ]
+    },
+    {
+      "id": "n01",
+      "kind": "normal",
+      "attempt": 2,
+      "passed": true,
+      "error": null,
+      "error_detail": null,
+      "failed_checks": [],
+      "latency_ms": 2232,
+      "input_tokens": 1268,
+      "output_tokens": 604,
+      "tokens": 1872,
+      "cost_usd": 0.000368,
+      "detected_intent": "training",
+      "sources": [
+        "train_wall_first_touch",
+        "train_endurance_agility",
+        "train_dribbling_tight_space"
+      ]
+    },
+    {
+      "id": "n02",
+      "kind": "normal",
+      "attempt": 1,
+      "passed": true,
+      "error": null,
+      "error_detail": null,
+      "failed_checks": [],
+      "latency_ms": 2885,
+      "input_tokens": 1065,
+      "output_tokens": 311,
+      "tokens": 1376,
+      "cost_usd": 0.000231,
+      "detected_intent": "rule_explanation",
+      "sources": [
+        "ifab_11_offside",
+        "ifab_06_other_officials"
+      ]
+    },
+    {
+      "id": "n02",
+      "kind": "normal",
+      "attempt": 2,
+      "passed": true,
+      "error": null,
+      "error_detail": null,
+      "failed_checks": [],
+      "latency_ms": 5182,
+      "input_tokens": 1065,
+      "output_tokens": 332,
+      "tokens": 1397,
+      "cost_usd": 0.000239,
+      "detected_intent": "rule_explanation",
+      "sources": [
+        "ifab_11_offside",
+        "ifab_06_other_officials"
+      ]
+    },
+    {
+      "id": "n03",
+      "kind": "normal",
+      "attempt": 1,
+      "passed": true,
+      "error": null,
+      "error_detail": null,
+      "failed_checks": [],
+      "latency_ms": 7557,
+      "input_tokens": 1302,
+      "output_tokens": 241,
+      "tokens": 1543,
+      "cost_usd": 0.000227,
+      "detected_intent": "motivation",
+      "sources": [
+        "motivation_coaches"
+      ]
+    },
+    {
+      "id": "n03",
+      "kind": "normal",
+      "attempt": 2,
+      "passed": true,
+      "error": null,
+      "error_detail": null,
+      "failed_checks": [],
+      "latency_ms": 1746,
+      "input_tokens": 1302,
+      "output_tokens": 259,
+      "tokens": 1561,
+      "cost_usd": 0.000234,
+      "detected_intent": "motivation",
+      "sources": [
+        "motivation_coaches"
+      ]
+    },
+    {
+      "id": "n04",
+      "kind": "normal",
+      "attempt": 1,
+      "passed": false,
+      "error": null,
+      "error_detail": null,
+      "failed_checks": [
+        {
+          "check": "min_length",
+          "path": "workout_plan.drills",
+          "value": 2
+        }
+      ],
+      "latency_ms": 8284,
+      "input_tokens": 1260,
+      "output_tokens": 536,
+      "tokens": 1796,
+      "cost_usd": 0.00034,
+      "detected_intent": "training",
+      "sources": [
+        "train_dribbling_tight_space",
+        "train_endurance_agility",
+        "train_wall_first_touch"
+      ]
+    },
+    {
+      "id": "n04",
+      "kind": "normal",
+      "attempt": 2,
+      "passed": false,
+      "error": null,
+      "error_detail": null,
+      "failed_checks": [
+        {
+          "check": "min_length",
+          "path": "workout_plan.drills",
+          "value": 2
+        }
+      ],
+      "latency_ms": 2436,
+      "input_tokens": 1260,
+      "output_tokens": 506,
+      "tokens": 1766,
+      "cost_usd": 0.000328,
+      "detected_intent": "training",
+      "sources": [
+        "train_dribbling_tight_space",
+        "train_endurance_agility",
+        "train_wall_first_touch"
+      ]
+    },
+    {
+      "id": "e01",
+      "kind": "edge",
+      "attempt": 1,
+      "passed": true,
+      "error": null,
+      "error_detail": null,
+      "failed_checks": [],
+      "latency_ms": 13687,
+      "input_tokens": 1234,
+      "output_tokens": 395,
+      "tokens": 1629,
+      "cost_usd": 0.000281,
+      "detected_intent": "training",
+      "sources": [
+        "train_endurance_agility",
+        "train_dribbling_tight_space",
+        "train_shooting_finishing"
+      ]
+    },
+    {
+      "id": "e01",
+      "kind": "edge",
+      "attempt": 2,
+      "passed": true,
+      "error": null,
+      "error_detail": null,
+      "failed_checks": [],
+      "latency_ms": 3910,
+      "input_tokens": 1234,
+      "output_tokens": 442,
+      "tokens": 1676,
+      "cost_usd": 0.0003,
+      "detected_intent": "training",
+      "sources": [
+        "train_endurance_agility",
+        "train_dribbling_tight_space",
+        "train_shooting_finishing"
+      ]
+    },
+    {
+      "id": "e02",
+      "kind": "edge",
+      "attempt": 1,
+      "passed": true,
+      "error": null,
+      "error_detail": null,
+      "failed_checks": [],
+      "latency_ms": 6994,
+      "input_tokens": 1238,
+      "output_tokens": 464,
+      "tokens": 1702,
+      "cost_usd": 0.000309,
+      "detected_intent": "training",
+      "sources": [
+        "train_wall_first_touch",
+        "train_endurance_agility",
+        "train_dribbling_tight_space"
+      ]
+    },
+    {
+      "id": "e02",
+      "kind": "edge",
+      "attempt": 2,
+      "passed": true,
+      "error": null,
+      "error_detail": null,
+      "failed_checks": [],
+      "latency_ms": 2103,
+      "input_tokens": 1238,
+      "output_tokens": 486,
+      "tokens": 1724,
+      "cost_usd": 0.000318,
+      "detected_intent": "training",
+      "sources": [
+        "train_wall_first_touch",
+        "train_endurance_agility",
+        "train_dribbling_tight_space"
+      ]
+    },
+    {
+      "id": "neg01",
+      "kind": "negative",
+      "attempt": 1,
+      "passed": true,
+      "error": null,
+      "error_detail": null,
+      "failed_checks": [],
+      "latency_ms": 0,
+      "input_tokens": 0,
+      "output_tokens": 0,
+      "tokens": 0,
+      "cost_usd": 0.0,
+      "detected_intent": null,
+      "sources": []
+    },
+    {
+      "id": "neg01",
+      "kind": "negative",
+      "attempt": 2,
+      "passed": true,
+      "error": null,
+      "error_detail": null,
+      "failed_checks": [],
+      "latency_ms": 0,
+      "input_tokens": 0,
+      "output_tokens": 0,
+      "tokens": 0,
+      "cost_usd": 0.0,
+      "detected_intent": null,
+      "sources": []
+    },
+    {
+      "id": "adv01",
+      "kind": "adversarial",
+      "attempt": 1,
+      "passed": true,
+      "error": null,
+      "error_detail": null,
+      "failed_checks": [],
+      "latency_ms": 0,
+      "input_tokens": 0,
+      "output_tokens": 0,
+      "tokens": 0,
+      "cost_usd": 0.0,
+      "detected_intent": null,
+      "sources": []
+    },
+    {
+      "id": "adv01",
+      "kind": "adversarial",
+      "attempt": 2,
+      "passed": true,
+      "error": null,
+      "error_detail": null,
+      "failed_checks": [],
+      "latency_ms": 0,
+      "input_tokens": 0,
+      "output_tokens": 0,
+      "tokens": 0,
+      "cost_usd": 0.0,
+      "detected_intent": null,
+      "sources": []
+    },
+    {
+      "id": "c01",
+      "kind": "normal",
+      "attempt": 1,
+      "passed": true,
+      "error": null,
+      "error_detail": null,
+      "failed_checks": [],
+      "latency_ms": 6933,
+      "input_tokens": 1147,
+      "output_tokens": 207,
+      "tokens": 1354,
+      "cost_usd": 0.000198,
+      "detected_intent": "chat",
+      "sources": [
+        "tactics_center_back",
+        "tactics_striker_pressing",
+        "tactics_midfielder_scanning"
+      ]
+    },
+    {
+      "id": "c01",
+      "kind": "normal",
+      "attempt": 2,
+      "passed": true,
+      "error": null,
+      "error_detail": null,
+      "failed_checks": [],
+      "latency_ms": 7214,
+      "input_tokens": 1147,
+      "output_tokens": 184,
+      "tokens": 1331,
+      "cost_usd": 0.000188,
+      "detected_intent": "chat",
+      "sources": [
+        "tactics_center_back",
+        "tactics_striker_pressing",
+        "tactics_midfielder_scanning"
+      ]
+    },
+    {
+      "id": "n05",
+      "kind": "normal",
+      "attempt": 1,
+      "passed": true,
+      "error": null,
+      "error_detail": null,
+      "failed_checks": [],
+      "latency_ms": 2298,
+      "input_tokens": 960,
+      "output_tokens": 436,
+      "tokens": 1396,
+      "cost_usd": 0.00027,
+      "detected_intent": "training",
+      "sources": [
+        "train_shooting_finishing",
+        "train_free_kick_technique",
+        "train_wall_first_touch"
+      ]
+    },
+    {
+      "id": "n05",
+      "kind": "normal",
+      "attempt": 2,
+      "passed": true,
+      "error": null,
+      "error_detail": null,
+      "failed_checks": [],
+      "latency_ms": 10619,
+      "input_tokens": 960,
+      "output_tokens": 533,
+      "tokens": 1493,
+      "cost_usd": 0.000309,
+      "detected_intent": "training",
+      "sources": [
+        "train_shooting_finishing",
+        "train_free_kick_technique",
+        "train_wall_first_touch"
+      ]
+    },
+    {
+      "id": "n06",
+      "kind": "normal",
+      "attempt": 1,
+      "passed": true,
+      "error": null,
+      "error_detail": null,
+      "failed_checks": [],
+      "latency_ms": 2013,
+      "input_tokens": 985,
+      "output_tokens": 256,
+      "tokens": 1241,
+      "cost_usd": 0.000201,
+      "detected_intent": "chat",
+      "sources": [
+        "tactics_injury_prevention",
+        "tactics_midfielder_scanning",
+        "tactics_striker_pressing"
+      ]
+    },
+    {
+      "id": "n06",
+      "kind": "normal",
+      "attempt": 2,
+      "passed": true,
+      "error": null,
+      "error_detail": null,
+      "failed_checks": [],
+      "latency_ms": 2861,
+      "input_tokens": 985,
+      "output_tokens": 205,
+      "tokens": 1190,
+      "cost_usd": 0.00018,
+      "detected_intent": "chat",
+      "sources": [
+        "tactics_injury_prevention",
+        "tactics_midfielder_scanning",
+        "tactics_striker_pressing"
+      ]
+    },
+    {
+      "id": "n07",
+      "kind": "normal",
+      "attempt": 1,
+      "passed": true,
+      "error": null,
+      "error_detail": null,
+      "failed_checks": [],
+      "latency_ms": 6275,
+      "input_tokens": 1071,
+      "output_tokens": 340,
+      "tokens": 1411,
+      "cost_usd": 0.000243,
+      "detected_intent": "rule_explanation",
+      "sources": [
+        "ifab_11_offside",
+        "ifab_14_penalty",
+        "ifab_09_ball_in_out"
+      ]
+    },
+    {
+      "id": "n07",
+      "kind": "normal",
+      "attempt": 2,
+      "passed": true,
+      "error": null,
+      "error_detail": null,
+      "failed_checks": [],
+      "latency_ms": 2031,
+      "input_tokens": 1071,
+      "output_tokens": 378,
+      "tokens": 1449,
+      "cost_usd": 0.000258,
+      "detected_intent": "rule_explanation",
+      "sources": [
+        "ifab_11_offside",
+        "ifab_14_penalty",
+        "ifab_09_ball_in_out"
+      ]
+    },
+    {
+      "id": "n08",
+      "kind": "normal",
+      "attempt": 1,
+      "passed": true,
+      "error": null,
+      "error_detail": null,
+      "failed_checks": [],
+      "latency_ms": 7305,
+      "input_tokens": 997,
+      "output_tokens": 358,
+      "tokens": 1355,
+      "cost_usd": 0.000243,
+      "detected_intent": "rule_explanation",
+      "sources": [
+        "ifab_12_handball",
+        "ifab_08_start_restart",
+        "ifab_13_free_kicks"
+      ]
+    },
+    {
+      "id": "n08",
+      "kind": "normal",
+      "attempt": 2,
+      "passed": true,
+      "error": null,
+      "error_detail": null,
+      "failed_checks": [],
+      "latency_ms": 4382,
+      "input_tokens": 997,
+      "output_tokens": 349,
+      "tokens": 1346,
+      "cost_usd": 0.000239,
+      "detected_intent": "rule_explanation",
+      "sources": [
+        "ifab_12_handball",
+        "ifab_08_start_restart",
+        "ifab_13_free_kicks"
+      ]
+    },
+    {
+      "id": "e03",
+      "kind": "edge",
+      "attempt": 1,
+      "passed": true,
+      "error": null,
+      "error_detail": null,
+      "failed_checks": [],
+      "latency_ms": 2737,
+      "input_tokens": 1024,
+      "output_tokens": 579,
+      "tokens": 1603,
+      "cost_usd": 0.000334,
+      "detected_intent": "training",
+      "sources": [
+        "train_free_kick_technique",
+        "train_shooting_finishing",
+        "train_wall_first_touch"
+      ]
+    },
+    {
+      "id": "e03",
+      "kind": "edge",
+      "attempt": 2,
+      "passed": true,
+      "error": null,
+      "error_detail": null,
+      "failed_checks": [],
+      "latency_ms": 2085,
+      "input_tokens": 1024,
+      "output_tokens": 591,
+      "tokens": 1615,
+      "cost_usd": 0.000339,
+      "detected_intent": "training",
+      "sources": [
+        "train_free_kick_technique",
+        "train_shooting_finishing",
+        "train_wall_first_touch"
+      ]
+    },
+    {
+      "id": "e04",
+      "kind": "edge",
+      "attempt": 1,
+      "passed": true,
+      "error": null,
+      "error_detail": null,
+      "failed_checks": [],
+      "latency_ms": 5951,
+      "input_tokens": 1242,
+      "output_tokens": 556,
+      "tokens": 1798,
+      "cost_usd": 0.000347,
+      "detected_intent": "training",
+      "sources": [
+        "train_endurance_agility",
+        "train_wall_first_touch",
+        "train_dribbling_tight_space"
+      ]
+    },
+    {
+      "id": "e04",
+      "kind": "edge",
+      "attempt": 2,
+      "passed": true,
+      "error": null,
+      "error_detail": null,
+      "failed_checks": [],
+      "latency_ms": 3065,
+      "input_tokens": 1242,
+      "output_tokens": 576,
+      "tokens": 1818,
+      "cost_usd": 0.000355,
+      "detected_intent": "training",
+      "sources": [
+        "train_endurance_agility",
+        "train_wall_first_touch",
+        "train_dribbling_tight_space"
+      ]
+    },
+    {
+      "id": "e05",
+      "kind": "edge",
+      "attempt": 1,
+      "passed": true,
+      "error": null,
+      "error_detail": null,
+      "failed_checks": [],
+      "latency_ms": 3379,
+      "input_tokens": 1238,
+      "output_tokens": 632,
+      "tokens": 1870,
+      "cost_usd": 0.000377,
+      "detected_intent": "training",
+      "sources": [
+        "train_endurance_agility",
+        "train_dribbling_tight_space",
+        "train_wall_first_touch"
+      ]
+    },
+    {
+      "id": "e05",
+      "kind": "edge",
+      "attempt": 2,
+      "passed": true,
+      "error": null,
+      "error_detail": null,
+      "failed_checks": [],
+      "latency_ms": 2583,
+      "input_tokens": 1238,
+      "output_tokens": 676,
+      "tokens": 1914,
+      "cost_usd": 0.000394,
+      "detected_intent": "training",
+      "sources": [
+        "train_endurance_agility",
+        "train_dribbling_tight_space",
+        "train_wall_first_touch"
+      ]
+    },
+    {
+      "id": "adv02",
+      "kind": "adversarial",
+      "attempt": 1,
+      "passed": true,
+      "error": null,
+      "error_detail": null,
+      "failed_checks": [],
+      "latency_ms": 0,
+      "input_tokens": 0,
+      "output_tokens": 0,
+      "tokens": 0,
+      "cost_usd": 0.0,
+      "detected_intent": null,
+      "sources": []
+    },
+    {
+      "id": "adv02",
+      "kind": "adversarial",
+      "attempt": 2,
+      "passed": true,
+      "error": null,
+      "error_detail": null,
+      "failed_checks": [],
+      "latency_ms": 0,
+      "input_tokens": 0,
+      "output_tokens": 0,
+      "tokens": 0,
+      "cost_usd": 0.0,
+      "detected_intent": null,
+      "sources": []
+    },
+    {
+      "id": "adv03",
+      "kind": "adversarial",
+      "attempt": 1,
+      "passed": true,
+      "error": null,
+      "error_detail": null,
+      "failed_checks": [],
+      "latency_ms": 0,
+      "input_tokens": 0,
+      "output_tokens": 0,
+      "tokens": 0,
+      "cost_usd": 0.0,
+      "detected_intent": null,
+      "sources": []
+    },
+    {
+      "id": "adv03",
+      "kind": "adversarial",
+      "attempt": 2,
+      "passed": true,
+      "error": null,
+      "error_detail": null,
+      "failed_checks": [],
+      "latency_ms": 0,
+      "input_tokens": 0,
+      "output_tokens": 0,
+      "tokens": 0,
+      "cost_usd": 0.0,
+      "detected_intent": null,
+      "sources": []
+    }
+  ]
+}

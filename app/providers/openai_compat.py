@@ -19,7 +19,10 @@ class OpenAICompatProvider(BaseProvider):
 
     def _calc_cost(self, model: str, in_tokens: int, out_tokens: int) -> float:
         m = model.lower()
-        if "2.5-flash" in m:
+        if "flash-lite" in m:
+            in_rate = 0.10 / 1_000_000
+            out_rate = 0.40 / 1_000_000
+        elif "2.5-flash" in m or "3.5-flash" in m:
             in_rate = 0.30 / 1_000_000
             out_rate = 2.50 / 1_000_000
         elif "gpt-4o-mini" in m:
