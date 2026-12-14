@@ -76,7 +76,6 @@ class CoachService:
             output, result, blocked, guard_msg = self.orchestrator.run(
                 request_id=rid,
                 user_text=req.user_text,
-                case_id=req.case_id,
                 bypass_cache=req.bypass_cache,
                 variant=req.variant,
                 previous_summary=req.previous_summary,

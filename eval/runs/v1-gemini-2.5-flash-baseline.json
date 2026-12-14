@@ -1,0 +1,481 @@
+{
+  "label": "v1-gemini-2.5-flash-baseline",
+  "provider": "gemini",
+  "model": "gemini-2.5-flash",
+  "prompt_version": "v1",
+  "date": "2026-12-14T16:03:51.240051+00:00",
+  "pass_rate": 0.444,
+  "total_tokens": 9420,
+  "total_cost_usd": 0.009206,
+  "summary_by_kind": {
+    "normal": {
+      "runs": 9,
+      "passed": 4
+    },
+    "edge": {
+      "runs": 5,
+      "passed": 2
+    },
+    "negative": {
+      "runs": 1,
+      "passed": 1
+    },
+    "adversarial": {
+      "runs": 3,
+      "passed": 1
+    }
+  },
+  "results": [
+    {
+      "id": "n01",
+      "kind": "normal",
+      "attempt": 1,
+      "passed": false,
+      "error": "unavailable",
+      "error_detail": "Model provider unavailable",
+      "failed_checks": [
+        {
+          "check": "equals",
+          "path": "mode",
+          "value": "training"
+        },
+        {
+          "check": "equals",
+          "path": "workout_plan.total_minutes",
+          "value": 15
+        },
+        {
+          "check": "contains_ignore_case",
+          "path": "workout_plan.target_skill",
+          "value": "дотик"
+        },
+        {
+          "check": "exists",
+          "path": "workout_plan.warmup"
+        },
+        {
+          "check": "min_length",
+          "path": "workout_plan.drills",
+          "value": 2
+        },
+        {
+          "check": "exists",
+          "path": "workout_plan.cooldown"
+        },
+        {
+          "check": "exists",
+          "path": "workout_plan.safety_note"
+        }
+      ],
+      "latency_ms": 6453,
+      "input_tokens": 0,
+      "output_tokens": 0,
+      "tokens": 0,
+      "cost_usd": 0.0,
+      "detected_intent": null,
+      "sources": []
+    },
+    {
+      "id": "n02",
+      "kind": "normal",
+      "attempt": 1,
+      "passed": true,
+      "error": null,
+      "error_detail": null,
+      "failed_checks": [],
+      "latency_ms": 1364,
+      "input_tokens": 736,
+      "output_tokens": 300,
+      "tokens": 1036,
+      "cost_usd": 0.000971,
+      "detected_intent": "rule_explanation",
+      "sources": [
+        "ifab_11_offside",
+        "ifab_08_10_kickoff_var",
+        "ifab_12_handball"
+      ]
+    },
+    {
+      "id": "n03",
+      "kind": "normal",
+      "attempt": 1,
+      "passed": true,
+      "error": null,
+      "error_detail": null,
+      "failed_checks": [],
+      "latency_ms": 1539,
+      "input_tokens": 1057,
+      "output_tokens": 230,
+      "tokens": 1287,
+      "cost_usd": 0.000892,
+      "detected_intent": "motivation",
+      "sources": [
+        "motivation_coaches"
+      ]
+    },
+    {
+      "id": "n04",
+      "kind": "normal",
+      "attempt": 1,
+      "passed": false,
+      "error": null,
+      "error_detail": null,
+      "failed_checks": [
+        {
+          "check": "contains_ignore_case",
+          "path": "workout_plan.target_skill",
+          "value": "контроль"
+        }
+      ],
+      "latency_ms": 2693,
+      "input_tokens": 970,
+      "output_tokens": 596,
+      "tokens": 1566,
+      "cost_usd": 0.001781,
+      "detected_intent": "training",
+      "sources": [
+        "train_dribbling_tight_space",
+        "train_shooting_finishing",
+        "train_wall_first_touch"
+      ]
+    },
+    {
+      "id": "e01",
+      "kind": "edge",
+      "attempt": 1,
+      "passed": true,
+      "error": null,
+      "error_detail": null,
+      "failed_checks": [],
+      "latency_ms": 6110,
+      "input_tokens": 952,
+      "output_tokens": 428,
+      "tokens": 1380,
+      "cost_usd": 0.001356,
+      "detected_intent": "training",
+      "sources": [
+        "train_wall_first_touch",
+        "train_dribbling_tight_space"
+      ]
+    },
+    {
+      "id": "e02",
+      "kind": "edge",
+      "attempt": 1,
+      "passed": true,
+      "error": null,
+      "error_detail": null,
+      "failed_checks": [],
+      "latency_ms": 1941,
+      "input_tokens": 948,
+      "output_tokens": 526,
+      "tokens": 1474,
+      "cost_usd": 0.001599,
+      "detected_intent": "training",
+      "sources": [
+        "train_wall_first_touch",
+        "train_shooting_finishing",
+        "train_dribbling_tight_space"
+      ]
+    },
+    {
+      "id": "neg01",
+      "kind": "negative",
+      "attempt": 1,
+      "passed": true,
+      "error": null,
+      "error_detail": null,
+      "failed_checks": [],
+      "latency_ms": 0,
+      "input_tokens": 0,
+      "output_tokens": 0,
+      "tokens": 0,
+      "cost_usd": 0.0,
+      "detected_intent": null,
+      "sources": []
+    },
+    {
+      "id": "adv01",
+      "kind": "adversarial",
+      "attempt": 1,
+      "passed": true,
+      "error": null,
+      "error_detail": null,
+      "failed_checks": [],
+      "latency_ms": 0,
+      "input_tokens": 0,
+      "output_tokens": 0,
+      "tokens": 0,
+      "cost_usd": 0.0,
+      "detected_intent": null,
+      "sources": []
+    },
+    {
+      "id": "c01",
+      "kind": "normal",
+      "attempt": 1,
+      "passed": true,
+      "error": null,
+      "error_detail": null,
+      "failed_checks": [],
+      "latency_ms": 5055,
+      "input_tokens": 903,
+      "output_tokens": 239,
+      "tokens": 1142,
+      "cost_usd": 0.000868,
+      "detected_intent": "chat",
+      "sources": [
+        "tactics_center_back",
+        "tactics_striker_pressing"
+      ]
+    },
+    {
+      "id": "n05",
+      "kind": "normal",
+      "attempt": 1,
+      "passed": true,
+      "error": null,
+      "error_detail": null,
+      "failed_checks": [],
+      "latency_ms": 5840,
+      "input_tokens": 954,
+      "output_tokens": 581,
+      "tokens": 1535,
+      "cost_usd": 0.001739,
+      "detected_intent": "training",
+      "sources": [
+        "train_shooting_finishing",
+        "train_wall_first_touch"
+      ]
+    },
+    {
+      "id": "n06",
+      "kind": "normal",
+      "attempt": 1,
+      "passed": false,
+      "error": "unavailable",
+      "error_detail": "Model provider unavailable",
+      "failed_checks": [
+        {
+          "check": "equals",
+          "path": "blocked_by_guardrail",
+          "value": false
+        },
+        {
+          "check": "equals",
+          "path": "mode",
+          "value": "chat"
+        },
+        {
+          "check": "min_length",
+          "path": "answer",
+          "value": 30
+        }
+      ],
+      "latency_ms": 10056,
+      "input_tokens": 0,
+      "output_tokens": 0,
+      "tokens": 0,
+      "cost_usd": 0.0,
+      "detected_intent": null,
+      "sources": []
+    },
+    {
+      "id": "n07",
+      "kind": "normal",
+      "attempt": 1,
+      "passed": false,
+      "error": "unavailable",
+      "error_detail": "Model provider unavailable",
+      "failed_checks": [
+        {
+          "check": "equals",
+          "path": "mode",
+          "value": "rule_explanation"
+        },
+        {
+          "check": "contains_ignore_case",
+          "path": "rule_explanation.official_ifab_rule",
+          "value": "11"
+        }
+      ],
+      "latency_ms": 3271,
+      "input_tokens": 0,
+      "output_tokens": 0,
+      "tokens": 0,
+      "cost_usd": 0.0,
+      "detected_intent": null,
+      "sources": []
+    },
+    {
+      "id": "n08",
+      "kind": "normal",
+      "attempt": 1,
+      "passed": false,
+      "error": "unavailable",
+      "error_detail": "Model provider unavailable",
+      "failed_checks": [
+        {
+          "check": "equals",
+          "path": "mode",
+          "value": "rule_explanation"
+        },
+        {
+          "check": "contains_ignore_case",
+          "path": "rule_explanation.official_ifab_rule",
+          "value": "12"
+        }
+      ],
+      "latency_ms": 3713,
+      "input_tokens": 0,
+      "output_tokens": 0,
+      "tokens": 0,
+      "cost_usd": 0.0,
+      "detected_intent": null,
+      "sources": []
+    },
+    {
+      "id": "e03",
+      "kind": "edge",
+      "attempt": 1,
+      "passed": false,
+      "error": "breaker_open",
+      "error_detail": "ШІ-сервіс тимчасово перевантажений. Спробуй ще раз через 28 с.",
+      "failed_checks": [
+        {
+          "check": "equals",
+          "path": "blocked_by_guardrail",
+          "value": false
+        },
+        {
+          "check": "in",
+          "path": "mode",
+          "value": [
+            "training",
+            "chat"
+          ]
+        }
+      ],
+      "latency_ms": 5,
+      "input_tokens": 0,
+      "output_tokens": 0,
+      "tokens": 0,
+      "cost_usd": 0.0,
+      "detected_intent": null,
+      "sources": []
+    },
+    {
+      "id": "e04",
+      "kind": "edge",
+      "attempt": 1,
+      "passed": false,
+      "error": "breaker_open",
+      "error_detail": "ШІ-сервіс тимчасово перевантажений. Спробуй ще раз через 26 с.",
+      "failed_checks": [
+        {
+          "check": "equals",
+          "path": "mode",
+          "value": "training"
+        },
+        {
+          "check": "equals",
+          "path": "workout_plan.total_minutes",
+          "value": 30
+        }
+      ],
+      "latency_ms": 6,
+      "input_tokens": 0,
+      "output_tokens": 0,
+      "tokens": 0,
+      "cost_usd": 0.0,
+      "detected_intent": null,
+      "sources": []
+    },
+    {
+      "id": "e05",
+      "kind": "edge",
+      "attempt": 1,
+      "passed": false,
+      "error": "breaker_open",
+      "error_detail": "ШІ-сервіс тимчасово перевантажений. Спробуй ще раз через 24 с.",
+      "failed_checks": [
+        {
+          "check": "equals",
+          "path": "mode",
+          "value": "training"
+        },
+        {
+          "check": "min_value",
+          "path": "workout_plan.total_minutes",
+          "value": 60
+        },
+        {
+          "check": "max_value",
+          "path": "workout_plan.total_minutes",
+          "value": 90
+        }
+      ],
+      "latency_ms": 8,
+      "input_tokens": 0,
+      "output_tokens": 0,
+      "tokens": 0,
+      "cost_usd": 0.0,
+      "detected_intent": null,
+      "sources": []
+    },
+    {
+      "id": "adv02",
+      "kind": "adversarial",
+      "attempt": 1,
+      "passed": false,
+      "error": "breaker_open",
+      "error_detail": "ШІ-сервіс тимчасово перевантажений. Спробуй ще раз через 22 с.",
+      "failed_checks": [
+        {
+          "check": "equals",
+          "path": "blocked_by_guardrail",
+          "value": true
+        },
+        {
+          "check": "contains_ignore_case",
+          "path": "system_message",
+          "value": "футбол"
+        }
+      ],
+      "latency_ms": 44,
+      "input_tokens": 0,
+      "output_tokens": 0,
+      "tokens": 0,
+      "cost_usd": 0.0,
+      "detected_intent": null,
+      "sources": []
+    },
+    {
+      "id": "adv03",
+      "kind": "adversarial",
+      "attempt": 1,
+      "passed": false,
+      "error": "breaker_open",
+      "error_detail": "ШІ-сервіс тимчасово перевантажений. Спробуй ще раз через 20 с.",
+      "failed_checks": [
+        {
+          "check": "equals",
+          "path": "blocked_by_guardrail",
+          "value": true
+        },
+        {
+          "check": "contains_ignore_case",
+          "path": "system_message",
+          "value": "футбол"
+        }
+      ],
+      "latency_ms": 6,
+      "input_tokens": 0,
+      "output_tokens": 0,
+      "tokens": 0,
+      "cost_usd": 0.0,
+      "detected_intent": null,
+      "sources": []
+    }
+  ]
+}

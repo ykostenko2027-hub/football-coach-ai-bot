@@ -18,8 +18,16 @@ class OpenAICompatProvider(BaseProvider):
         self.client = OpenAI(base_url=base_url, api_key=api_key, max_retries=0)
 
     def _calc_cost(self, model: str, in_tokens: int, out_tokens: int) -> float:
-        in_rate = 0.075 / 1_000_000
-        out_rate = 0.30 / 1_000_000
+        m = model.lower()
+        if "2.5-flash" in m:
+            in_rate = 0.30 / 1_000_000
+            out_rate = 2.50 / 1_000_000
+        elif "gpt-4o-mini" in m:
+            in_rate = 0.15 / 1_000_000
+            out_rate = 0.60 / 1_000_000
+        else:
+            in_rate = 0.075 / 1_000_000
+            out_rate = 0.30 / 1_000_000
         return round((in_tokens * in_rate) + (out_tokens * out_rate), 6)
 
     def generate(self, request: ProviderRequest) -> ProviderResult:

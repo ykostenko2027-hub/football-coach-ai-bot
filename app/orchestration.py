@@ -256,7 +256,6 @@ class CoachOrchestrator:
         rid: str,
         prompt: str,
         user_text: str,
-        case_id: str | None,
         intent: str,
         hits: list[KnowledgeHit],
         live_facts: list[str],
@@ -275,7 +274,6 @@ class CoachOrchestrator:
             temperature=temp,
             max_tokens=int(self.meta["max_tokens"]),
             response_schema=CoachStructuredOutput.model_json_schema(),
-            case_id=case_id,
             detected_intent=intent,
             kb_hits=hits,
             live_facts=live_facts,
@@ -287,7 +285,6 @@ class CoachOrchestrator:
         self,
         request_id: str,
         user_text: str,
-        case_id: str | None = None,
         bypass_cache: bool = False,
         variant: int = 0,
         previous_summary: str | None = None,
@@ -398,7 +395,7 @@ class CoachOrchestrator:
             },
         )
         req = self._request(
-            request_id, prompt, user_text, case_id, intent, hits, live_facts, variant, previous_summary
+            request_id, prompt, user_text, intent, hits, live_facts, variant, previous_summary
         )
         try:
             result = self.gateway.call(req, deadline=deadline)
@@ -440,7 +437,7 @@ class CoachOrchestrator:
             )
             error_note = f"\n\nПопередня відповідь невалідна: {str(exc)[:200]}. Поверни валідний JSON."
             retry = self._request(
-                request_id, prompt + error_note, user_text, case_id, intent, hits, live_facts, variant, previous_summary
+                request_id, prompt + error_note, user_text, intent, hits, live_facts, variant, previous_summary
             )
             result = self.gateway.call(retry, deadline=deadline)
             result.detected_intent = intent

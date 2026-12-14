@@ -21,7 +21,6 @@ class AppError(Exception):
 
 class CoachRequest(BaseModel):
     user_text: str = Field(..., min_length=2, max_length=1000)
-    case_id: str | None = None
     bypass_cache: bool = False
     variant: int = 0
     previous_summary: str | None = None
@@ -142,7 +141,6 @@ class ProviderRequest(BaseModel):
     temperature: float = 0.2
     max_tokens: int = 1024
     response_schema: dict[str, Any] | None = None
-    case_id: str | None = None
     detected_intent: str | None = None
     kb_hits: list[KnowledgeHit] = Field(default_factory=list)
     live_facts: list[str] = Field(default_factory=list)

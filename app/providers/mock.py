@@ -334,7 +334,7 @@ class MockProvider(BaseProvider):
         train_hit = next((h for h in request.kb_hits if h.category == "training"), None)
         chat_hit = next((h for h in request.kb_hits if h.category == "chat"), None)
 
-        if request.case_id == "n02" or intent == "rule_explanation" or any(
+        if intent == "rule_explanation" or any(
             k in text_lower for k in ("офсайд", "правило", "правила", "правилам", "рукою", "пенальт", "фол")
         ):
             if rule_hit:
@@ -365,7 +365,7 @@ class MockProvider(BaseProvider):
                 ),
             )
 
-        if request.case_id == "n03" or intent == "motivation" or any(
+        if intent == "motivation" or any(
             k in text_lower for k in ("мотив", "настрой", "налаштуй", "клопп", "гвардіол")
         ):
             persona, speech, slogan = self._select_persona(text_lower, v)

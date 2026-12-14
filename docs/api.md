@@ -23,8 +23,7 @@
 * **Тіло запиту**:
 ```json
 {
-  "user_text": "Маю м'яч, стіну і 15 хвилин, хочу потренувати перший дотик",
-  "case_id": null
+  "user_text": "Маю м'яч, стіну і 15 хвилин, хочу потренувати перший дотик"
 }
 ```
 * **Відповідь `200 OK`**:
@@ -70,6 +69,6 @@
 
 ## 3. Контракт провайдера та схема виходу
 
-* **Вхід провайдера (`ProviderRequest`)**: `request_id`, `system_prompt`, `user_text`, `model`, `timeout_s`, `response_schema`, `case_id`.
+* **Вхід провайдера (`ProviderRequest`)**: `request_id`, `system_prompt`, `user_text`, `model`, `timeout_s`, `response_schema`.
 * **Вихід провайдера (`ProviderResult`)**: `text` (JSON-рядок), `model`, `input_tokens`, `output_tokens`, `cost_usd`.
 * **Структурований вихід (`CoachStructuredOutput`)**: `mode` (`training | rule_explanation | motivation | chat`), відповідний блок (`workout_plan`, `rule_explanation`, `motivation` або `answer`) і `missing_info`, якщо даних не вистачає.
