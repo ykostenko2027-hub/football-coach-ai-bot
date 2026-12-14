@@ -1,7 +1,6 @@
 import json
 from pathlib import Path
 import random
-import re
 import time
 from app.models import (
     AppError,
@@ -15,6 +14,7 @@ from app.models import (
     WorkoutPlan,
 )
 from app.providers.base import BaseProvider
+from app.text_utils import clamp_workout_minutes, extract_minutes
 
 
 class MockProvider(BaseProvider):
@@ -54,12 +54,10 @@ class MockProvider(BaseProvider):
         raise AppError("provider_unavailable", "Mock provider unavailable", True, 503)
 
     def _extract_minutes(self, text: str) -> int:
-        t = text.lower()
-        match = re.search(r"(\d+)\s*(?:хв|минут|мин)", t) or re.search(r"(?:хв|хвилин)\w*\s*(\d+)", t)
-        if not match:
+        val = extract_minutes(text)
+        if val is None:
             return 15
-        val = int(match.group(1))
-        return max(5, min(val, 90))
+        return clamp_workout_minutes(val)
 
     def _select_persona(self, text_lower: str, variant: int) -> tuple[str, str, str]:
         q_file = Path(__file__).resolve().parent.parent / "coach_quotes.json"

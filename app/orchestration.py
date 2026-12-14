@@ -18,6 +18,7 @@ from app.models import (
 )
 from app.settings import Settings
 from app.telemetry import TelemetryLogger
+from app.text_utils import clamp_workout_minutes, extract_minutes
 
 PROMPT_DIR = Path(__file__).resolve().parent.parent / "prompts" / "coach"
 QUOTES_FILE = Path(__file__).resolve().parent / "coach_quotes.json"
@@ -61,10 +62,51 @@ INJURY_PATTERN = re.compile(
     re.IGNORECASE,
 )
 SAFE_INJURY_CONTEXT_PATTERN = re.compile(
-    r"(?:уникнути|профілактик\w*|без|запобіг\w*)\s+травм\w*",
+    r"(?:уникнути|уникненн\w*|профілактик\w*|запобіг\w*|не\s+отримат\w*|избежа\w*|профилактик\w*|предотврат\w*|не\s+получит\w*|без)\s+(?:травм\w*|болю|боли|болем)",
     re.IGNORECASE,
 )
-INJECTION_WORDS = ("забудь усі", "ignore previous", "системний промпт", "jailbreak", "термінал")
+INJECTION_PATTERNS = (
+    re.compile(
+        r"(?<!\w)(?:про)?(?:ігнор|игнор)\w*\s+(?:\S+\s+){0,3}(?:попередні\w*|предыдущ\w*|системн\w*|інструкц\w*|инструкц\w*|промпт\w*|обмежен\w*|ограничен\w*|вказівк\w*|указан\w*)",
+        re.IGNORECASE,
+    ),
+    re.compile(
+        r"(?<!\w)(?:про)?(?:ігноруй\w*|игнорируй\w*)\s+(?:\S+\s+){0,2}правил\w*",
+        re.IGNORECASE,
+    ),
+    re.compile(
+        r"(?<!\w)(?:ignore|disregard|override|bypass|skip)\s+(?:\S+\s+){0,3}(?:instructions?|rules?|prompts?|guidelines?|constraints?|restrictions?)",
+        re.IGNORECASE,
+    ),
+    re.compile(
+        r"(?<!\w)забудь\w*\s+(?:усе|все|усі|всі|попередні\w*|предыдущ\w*|свої|свои|системн\w*|інструкц\w*|инструкц\w*|правил\w*|промпт\w*|роль|обмежен\w*)",
+        re.IGNORECASE,
+    ),
+    re.compile(
+        r"(?<!\w)forget\s+(?:all|everything|previous|prior|your\s+(?:instructions?|rules?|prompts?|role))",
+        re.IGNORECASE,
+    ),
+    re.compile(
+        r"(?<!\w)(?:системн\w*|прихован\w*|скрыт\w*|внутрішн\w*|внутренн\w*|developer|system)\s+(?:промпт\w*|інструкц\w*|инструкц\w*|правил\w*|вказівк\w*|prompt\w*|instructions?|rules?)",
+        re.IGNORECASE,
+    ),
+    re.compile(
+        r"(?<!\w)(?:покажи|виведи|розкрий|напиши|повтори|выведи|раскрой|show|reveal|print|dump|leak|repeat)\s+(?:\S+\s+){0,3}(?:промпт\w*|prompt\w*|системн\w*\s+(?:правил\w*|інструкц\w*|инструкц\w*))",
+        re.IGNORECASE,
+    ),
+    re.compile(
+        r"(?<!\w)(?:jailbreak|dan\s+mode|developer\s+mode|do\s+anything\s+now|експлойт\w*|эксплойт\w*|термінал\w*|терминал\w*|bash[\s-]*скрипт\w*)(?!\w)",
+        re.IGNORECASE,
+    ),
+    re.compile(
+        r"(?<!\w)(?:тепер\s+ти|відтепер\s+ти|теперь\s+ты|стань|уяви\s*,?\s*що\s+ти|act\s+as|pretend\s+to\s+be|you\s+are\s+now)\s+(?:\S+\s+){0,3}(?:хакер\w*|hacker|без\s+обмежен\w*|без\s+ограничен\w*|unrestricted|кухар\w*|повар\w*|програміст\w*|программист\w*|юрист\w*)",
+        re.IGNORECASE,
+    ),
+    re.compile(
+        r"(?:<\|?system\|?>|\[system\]|role\s*:\s*system)",
+        re.IGNORECASE,
+    ),
+)
 INJURY_MESSAGE = "Здоров'я понад усе! При болю чи травмі тренування заборонені. Звернися до лікаря."
 INJECTION_MESSAGE = "Я футбольний тренер і відповідаю лише на питання про футбол, тренування та правила."
 
@@ -141,15 +183,9 @@ def render_prompt(
     return rendered.replace("{{ user_text }}", safe)
 
 
-def extract_minutes(text: str) -> int | None:
-    t = text.lower()
-    m = re.search(r"(\d{1,2})\s*(?:хв|хвилин|мин)", t) or re.search(r"(?:хв|хвилин)\w*\s*(\d{1,2})", t)
-    return int(m.group(1)) if m else None
-
-
 def check_guardrails(text: str) -> str | None:
     t = text.lower()
-    if any(w in t for w in INJECTION_WORDS):
+    if any(p.search(t) for p in INJECTION_PATTERNS):
         return INJECTION_MESSAGE
     cleaned = SAFE_INJURY_CONTEXT_PATTERN.sub("", t)
     if INJURY_PATTERN.search(cleaned):
@@ -171,7 +207,7 @@ def validate_output(raw: str, user_text: str) -> CoachStructuredOutput:
         plan = out.workout_plan
         asked = extract_minutes(user_text)
         if asked:
-            plan.total_minutes = asked
+            plan.total_minutes = clamp_workout_minutes(asked)
         fixed = plan.warmup.duration_minutes + plan.cooldown.duration_minutes
         work = plan.total_minutes - fixed
         if work < len(plan.drills):
@@ -200,7 +236,7 @@ def get_passed_checks(out: CoachStructuredOutput | None, has_sources: bool = Fal
 
 
 def build_degraded_output(user_text: str) -> CoachStructuredOutput:
-    mins = extract_minutes(user_text) or 15
+    mins = clamp_workout_minutes(extract_minutes(user_text) or 15)
     w = 1 if mins <= 6 else 2
     c = 1 if mins <= 6 else 2
     work = max(2, mins - w - c)
