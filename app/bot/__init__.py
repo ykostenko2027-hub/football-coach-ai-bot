@@ -1,0 +1,55 @@
+"""Modular Telegram bot package (keyboards, formatters, handlers)."""
+
+from app.bot.formatters import (
+    _summarize_response,
+    format_coach_reply,
+    format_filters_summary,
+    format_news_message,
+    format_sources_message,
+    summarize_response,
+)
+from app.bot.handlers import build_router, create_bot_runtime, run_polling
+from app.bot.keyboards import (
+    BTN_CHAT,
+    BTN_FILTERS,
+    BTN_MOTIV,
+    BTN_NEWS,
+    BTN_RULES,
+    BTN_TRAIN,
+    MOTIV_PRESETS,
+    RULE_PRESETS,
+    WORKOUT_PRESETS,
+    answer_actions_keyboard,
+    filter_categories_keyboard,
+    filter_items_keyboard,
+    main_reply_keyboard,
+    news_footer_keyboard,
+    presets_keyboard,
+)
+
+__all__ = [
+    "BTN_CHAT",
+    "BTN_FILTERS",
+    "BTN_MOTIV",
+    "BTN_NEWS",
+    "BTN_RULES",
+    "BTN_TRAIN",
+    "MOTIV_PRESETS",
+    "RULE_PRESETS",
+    "WORKOUT_PRESETS",
+    "_summarize_response",
+    "answer_actions_keyboard",
+    "build_router",
+    "create_bot_runtime",
+    "filter_categories_keyboard",
+    "filter_items_keyboard",
+    "format_coach_reply",
+    "format_filters_summary",
+    "format_news_message",
+    "format_sources_message",
+    "main_reply_keyboard",
+    "news_footer_keyboard",
+    "presets_keyboard",
+    "run_polling",
+    "summarize_response",
+]

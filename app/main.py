@@ -15,9 +15,9 @@ from app.models import (
     RequestRecord,
     UIConfigResponse,
 )
+from app.coach import CoachOrchestrator
 from app.news import NewsService
-from app.orchestration import CoachOrchestrator
-from app.service import CoachService
+from app.service import ClientRateLimiter, CoachService
 from app.settings import Settings, load_settings
 from app.storage import BaseStorage, SQLiteStorage
 from app.telemetry import TelemetryLogger
@@ -120,7 +120,11 @@ function renderCard(d, userText, container) {
   if (d.cached) tags += `<span class="tag">⚡ з кешу</span>`;
   if (d.edited) tags += `<span class="tag">✏️ відредаговано</span>`;
   if (d.confirmed) tags += `<span class="tag">✅ збережено</span>`;
-  (d.checks || []).forEach(c => { tags += `<span class="tag">✔ ${esc(c)}</span>`; });
+  const warnChecks = new Set(['kb_ungrounded', 'rag_lexical_degraded']);
+  (d.checks || []).forEach(c => {
+    const icon = warnChecks.has(c) ? '⚠️' : '✔';
+    tags += `<span class="tag">${icon} ${esc(c)}</span>`;
+  });
 
   let body = '';
   if (d.blocked_by_guardrail) {
@@ -263,6 +267,8 @@ def create_app(
         gateway=gateway,
         telemetry=telemetry,
     )
+    news_rate_limiter = ClientRateLimiter(cfg.rate_limit_per_min)
+    kb_rate_limiter = ClientRateLimiter(cfg.rate_limit_per_min)
     started_at = time.monotonic()
 
     application = FastAPI(title="Pocket Football Coach API", version=cfg.app_version)
@@ -270,6 +276,8 @@ def create_app(
     application.state.news_service = news_service
     application.state.gateway = gateway
     application.state.telemetry = telemetry
+    application.state.news_rate_limiter = news_rate_limiter
+    application.state.kb_rate_limiter = kb_rate_limiter
 
     @application.middleware("http")
     async def attach_request_id(request: Request, call_next):
@@ -374,6 +382,8 @@ def create_app(
 
     @application.get("/api/news")
     async def get_news(request: Request, user_id: str = "default", limit: int = 6) -> dict:
+        client_id = request.client.host if request.client else "default"
+        news_rate_limiter.check(client_id)
         return news_service.get_news(
             user_id=user_id,
             limit=max(1, min(limit, 20)),
@@ -385,14 +395,22 @@ def create_app(
         return news_service.get_prefs(user_id).to_dict()
 
     @application.post("/api/news/prefs/{user_id}/toggle")
-    async def toggle_news_pref(user_id: str, category: str, value: str) -> dict:
+    async def toggle_news_pref(request: Request, user_id: str, category: str, value: str) -> dict:
+        client_id = request.client.host if request.client else "default"
+        news_rate_limiter.check(client_id)
         return news_service.toggle_filter(user_id, category, value).to_dict()
 
     @application.get("/api/knowledge/search")
-    async def search_knowledge(q: str, top_k: int = 3) -> dict:
+    async def search_knowledge(request: Request, q: str, top_k: int = 3) -> dict:
+        client_id = request.client.host if request.client else "default"
+        kb_rate_limiter.check(client_id)
         if len(q.strip()) < 2:
             raise AppError("validation_error", "Query 'q' must contain at least 2 characters", False, 422)
-        return service.search_knowledge(q.strip(), top_k=max(1, min(top_k, 10)))
+        return service.search_knowledge(
+            q.strip(),
+            top_k=max(1, min(top_k, 10)),
+            request_id=request.state.request_id,
+        )
 
     @application.get("/api/health", response_model=HealthResponse)
     async def health() -> HealthResponse:

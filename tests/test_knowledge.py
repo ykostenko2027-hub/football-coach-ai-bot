@@ -167,5 +167,88 @@ def test_knowledge_search_endpoint(tmp_path: Path) -> None:
     assert resp.status_code == 200
     body = resp.json()
     assert body["detected_intent"] == "rule_explanation"
+    assert body["rag_degraded"] is False
     assert len(body["hits"]) >= 1
     assert body["hits"][0]["doc_id"] == "ifab_11_offside"
+
+
+def test_embeddings_via_gateway_budget_and_visible_degradation(tmp_path: Path) -> None:
+    import json
+    from app.embeddings import GatewayEmbeddingClient
+    from app.gateway import LLMGateway
+    from app.models import AppError
+    from app.telemetry import TelemetryLogger
+
+    # 1. Embeddings route through LLMGateway with telemetry
+    cfg = _cfg(tmp_path / "gw_ok", embedding_dimensions=64)
+    telemetry = TelemetryLogger(cfg.log_file)
+    gateway = LLMGateway(cfg, telemetry)
+    embedder = GatewayEmbeddingClient(gateway=gateway, model=cfg.embedding_model, dimensions=64)
+
+    outcome = embedder.embed_query_with_status("офсайд рикошет", request_id="emb-ok")
+    assert outcome.vector is not None
+    assert len(outcome.vector) == 64
+    assert outcome.degraded is False
+
+    events = [
+        json.loads(line)
+        for line in Path(cfg.log_file).read_text(encoding="utf-8").splitlines()
+        if line.strip()
+    ]
+    assert any(e["layer"] == "gateway" and e["event"] == "embed_call_start" for e in events)
+    assert any(
+        e["layer"] == "gateway" and e["event"] == "embed_call_success" and e["stage"] == "embeddings"
+        for e in events
+    )
+
+    # 2. Embedding budget enforcement via LLMGateway.budget
+    cfg_b = _cfg(tmp_path / "gw_budget", budget_daily_usd=0.001, embedding_dimensions=64)
+    tel_b = TelemetryLogger(cfg_b.log_file)
+    gw_b = LLMGateway(cfg_b, tel_b)
+    gw_b.budget.record_cost(0.01)
+    emb_b = GatewayEmbeddingClient(gateway=gw_b, model=cfg_b.embedding_model, dimensions=64)
+
+    outcome_b = emb_b.embed_query_with_status("пенальті", request_id="emb-budget")
+    assert outcome_b.vector is None
+    assert outcome_b.degraded is True
+    assert outcome_b.error_kind == "budget"
+
+    # 3. Embedding failure is surfaced explicitly (log + checks + API flag), never silent
+    cfg_deg = _cfg(tmp_path / "gw_deg")
+    app = create_app(settings=cfg_deg)
+
+    class FailingEmbedGateway:
+        def embed(self, request, deadline=None):
+            raise AppError("timeout", "Embedding request timed out", True, 504)
+
+    app.state.service.orchestrator.kb.embedder = GatewayEmbeddingClient(
+        gateway=FailingEmbedGateway(),
+        model=cfg_deg.embedding_model,
+    )
+    client = TestClient(app)
+
+    r_kb = client.get("/api/knowledge/search", params={"q": "офсайд після рикошету", "top_k": 2})
+    assert r_kb.status_code == 200
+    kb_body = r_kb.json()
+    assert kb_body["rag_degraded"] is True
+    assert kb_body["rag_mode"] == "lexical_degraded"
+    assert kb_body["hits"][0]["doc_id"] == "ifab_11_offside"
+
+    r_ask = client.post(
+        "/api/coach/ask",
+        json={"user_text": "Поясни правило офсайду простими словами"},
+    )
+    assert r_ask.status_code == 200
+    ask_body = r_ask.json()
+    assert "rag_lexical_degraded" in ask_body["checks"]
+
+    deg_events = [
+        json.loads(line)
+        for line in Path(cfg_deg.log_file).read_text(encoding="utf-8").splitlines()
+        if line.strip()
+    ]
+    warnings = [
+        e for e in deg_events
+        if e["event"] == "embeddings_degraded" and e["level"] == "WARNING" and e.get("rag_status") == "lexical_degraded"
+    ]
+    assert len(warnings) >= 2

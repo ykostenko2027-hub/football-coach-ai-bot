@@ -248,9 +248,51 @@ def test_news_respects_ai_disabled_invalid_json_and_budget(tmp_path: Path) -> No
     assert '"error_kind": "budget"' in log_budget
 
 
-def test_no_direct_openai_in_news_and_dead_provider_removed() -> None:
+def test_no_direct_openai_outside_providers_and_modular_packages() -> None:
     root = Path(__file__).resolve().parent.parent / "app"
     assert not (root / "providers" / "real.py").exists()
-    news_src = (root / "news.py").read_text(encoding="utf-8")
-    assert "from openai import" not in news_src
-    assert "import openai" not in news_src
+
+    # Every file outside app/providers/ must route LLM & embedding calls through LLMGateway
+    for py_file in root.rglob("*.py"):
+        if "providers" in py_file.relative_to(root).parts:
+            continue
+        src = py_file.read_text(encoding="utf-8")
+        assert "from openai import" not in src, f"Direct OpenAI import found in {py_file}"
+        assert "import openai" not in src, f"Direct OpenAI import found in {py_file}"
+
+    # Verify decomposed modular packages exist
+    for pkg in ("coach", "rag", "news", "bot"):
+        assert (root / pkg / "__init__.py").exists(), f"Missing package app/{pkg}"
+
+
+def test_news_and_knowledge_endpoints_rate_limited(tmp_path: Path) -> None:
+    cfg = _cfg(tmp_path, rate_limit_per_min=2)
+    client = TestClient(create_app(settings=cfg))
+
+    assert client.get("/api/news", params={"user_id": "rl1"}).status_code == 200
+    assert client.get("/api/news", params={"user_id": "rl1"}).status_code == 200
+    r_news_429 = client.get("/api/news", params={"user_id": "rl1"})
+    assert r_news_429.status_code == 429
+    assert r_news_429.headers.get("Retry-After") == "15"
+    assert r_news_429.json()["error"]["kind"] == "client_rate_limit"
+
+    assert client.get("/api/knowledge/search", params={"q": "офсайд"}).status_code == 200
+    assert client.get("/api/knowledge/search", params={"q": "пенальті"}).status_code == 200
+    r_kb_429 = client.get("/api/knowledge/search", params={"q": "гра рукою"})
+    assert r_kb_429.status_code == 429
+    assert r_kb_429.headers.get("Retry-After") == "15"
+    assert r_kb_429.json()["error"]["kind"] == "client_rate_limit"
+
+
+def test_format_coach_reply_surfaces_rag_degradation() -> None:
+    resp = CoachResponse(
+        request_id="r-deg",
+        status="ok",
+        output=CoachStructuredOutput(mode="chat", answer="Тестова відповідь"),
+        provider="mock",
+        model="gemini-3.5-flash-lite",
+        latency_ms=10,
+        checks=["rag_lexical_degraded"],
+    )
+    rendered = format_coach_reply(resp)
+    assert "лексичний пошук" in rendered

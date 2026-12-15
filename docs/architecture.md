@@ -1,34 +1,43 @@
-# Архітектура системи (ПР14)
+# Архітектура системи
 
 ## 1. Рівень контексту та контейнерів
 
 ```mermaid
 flowchart LR
-    User["Гравець-аматор (Людина)"] -->|HTTPS / HTML UI| WebUI["Веб-інтерфейс / Telegram (ПР15)"]
-    WebUI -->|HTTP JSON| Server["FastAPI Сервер (Код)"]
-    Server -->|SQL| DB[("SQLite Сховище")]
-    Server -.->|"Векторний пошук (ПР16)"| RAG[("Індекс правил IFAB")]
-    Server -->|"Контракт провайдера"| Gateway["Шлюз / Провайдери"]
-    Gateway -->|"ПР14: активний"| Mock["MockProvider (Код)"]
-    Gateway -.->|"HTTPS REST (ПР15)"| LLM["Gemini API (Модель)"]
+    User["Гравець-аматор (Людина)"] -->|"HTTPS / HTML UI"| WebUI["Веб-інтерфейс (/)"]
+    User -->|"Telegram"| TGBot["Telegram-бот (app/bot/)"]
+    WebUI -->|"HTTP JSON"| Server["FastAPI API (app/main.py)"]
+    TGBot -->|"прямий виклик сервісів"| Service["CoachService + NewsService"]
+    Server --> Service
+    Service --> Coach["Оркестрація AI (app/coach/)"]
+    Service --> News["Новини (app/news/)"]
+    Coach --> RAG["Гібридний RAG (app/rag/)"]
+    Service --> DB[("SQLite (історія, KB, новини)")]
+    Coach --> Gateway["LLMGateway (app/gateway.py)"]
+    RAG -->|"ембедінги запиту"| Gateway
+    News -->|"переклад і дайджест"| Gateway
+    Gateway --> Providers["Провайдери (app/providers/)"]
+    Providers -->|"HTTPS OpenAI-compat"| LLM["Gemini API (chat + embeddings)"]
 ```
 
-* **Людина**: вводить запит у довільній формі та контролює безпеку виконання вправи на полі.
-* **Код (ПР14)**: прийом HTTP, валідація меж (Pydantic), оркестрація, шлюз, підставний провайдер, збереження історії в SQLite, JSON-журнал.
-* **Модель / RAG (ПР15–ПР16)**: підключення реального Gemini API та векторного індексу правил IFAB (місце зарезервоване в `orchestration.py` та `/api/health`).
+* **Людина**: вводить запит у довільній формі (веб-інтерфейс або Telegram), редагує/підтверджує план тренування і контролює безпеку виконання вправи на полі.
+* **Код**: прийом HTTP/Telegram, rate limiting (`ClientRateLimiter`), гвардрейли (травми, prompt injection), валідація контрактів (Pydantic), гібридний RAG (BM25 + вектори в SQLite), єдиний шлюз `LLMGateway` (бюджет, повтори, семафор, `CircuitBreaker`, телеметрія), збереження історії в SQLite, JSON-журнал.
+* **Модель**: усі виклики чату (`gemini-3.5-flash-lite`) та ембедінгів (`gemini-embedding-001`) проходять виключно через `LLMGateway` і `app/providers/` — прямого імпорту `openai` поза `app/providers/` у проєкті немає.
 
 ---
 
-## 2. Шари сервера (`app/`)
+## 2. Шари та модульна структура (`app/`)
 
-| Файл / Модуль | Шар | Обов'язок |
+| Пакет / Модуль | Шар | Обов'язок |
 | :--- | :--- | :--- |
-| `app/main.py` | Контролер + UI | Маршрути HTTP, веб-сторінка `/`, `/api/health`, єдиний формат помилок, `request_id`. |
-| `app/service.py` | Прикладний сервіс | Сценарій запиту, координація оркестрації та сховища без прив'язки до HTTP. |
-| `app/orchestration.py` | Оркестрація AI | Формування промпту та схеми виходу, парсинг JSON-відповіді моделі, резерв під RAG (ПР16). |
-| `app/gateway.py` | Шлюз LLM | Вибір провайдера за конфігурацією, облік токенів/вартості та контроль помилок. |
-| `app/providers/` | Абстракція провайдера | Єдиний контракт `BaseProvider`, детермінований `MockProvider` зі збоями та заготовка `NotImplementedProvider`. |
-| `app/storage.py` | Сховище даних | Абстракція `BaseStorage` і реалізація `SQLiteStorage` зі створенням схеми кодом. |
-| `app/models.py` | Моделі даних | Контракти входу, виходу, помилок, провайдера та БД із валідацією на межах. |
-| `app/settings.py` | Конфігурація | Одноразове читання `.env` із перевіркою ключів на старті. |
-| `app/telemetry.py` | Журнал (Telemetry) | Запис подій усіх шарів у JSON-форматі з єдиним `request_id` без секретів. |
+| `app/main.py` | HTTP Контролер + Web UI | Маршрути FastAPI (`/`, `/api/coach/*`, `/api/news*`, `/api/knowledge/search`, `/api/health`), `ClientRateLimiter` на всіх ресурсоємних ендпоїнтах, єдиний формат помилок, `X-Request-ID`. |
+| `app/bot/` | Telegram UI | Розділений на `keyboards.py` (клавіатури та пресети), `formatters.py` (HTML-форматування з екрануванням та бейджами деградації), `handlers.py` (роутер, bounded cache запитів, запуск polling). `app/tg_bot.py` — тонкий фасад зворотної сумісності. |
+| `app/service.py` | Прикладний сервіс | `CoachService` (ідемпотентність, `ClientRateLimiter`, координація оркестрації та сховища, `/api/health`, `/api/knowledge/search` із логуванням деградації RAG). |
+| `app/coach/` | Оркестрація AI | Розділений на `guardrails.py` (травми та prompt injection), `prompts.py` (версіонований шаблон `prompts/coach/v1.md`, стиль тренерів), `validators.py` (перевірка JSON, хвилин, IFAB `1..17`, grounding-чеки), `orchestrator.py` (`CoachOrchestrator`, кеш, RAG, live-факти, деградація). `app/orchestration.py` — тонкий фасад. |
+| `app/rag/` | База знань та пошук | Розділений на `text.py` (нормалізація, стемінг, синоніми, стоп-слова), `intents.py` (визначення наміру), `store.py` (`FootballKnowledgeBase`, SQLite-індекс, BM25 + cosine RRF, явний статус `SearchMeta` / `lexical_degraded`). `app/knowledge.py` — тонкий фасад. |
+| `app/news/` | Агрегація та переклад новин | Розділений на `storage.py` (SQLite таблиці джерел та фільтрів), `parser.py` (RSS/Atom XML-парсер, фільтрація за тегами), `service.py` (`NewsService` з AI-перекладом і дайджестом через `LLMGateway` і TTL-кешем). |
+| `app/embeddings.py` | Клієнт ембедінгів | `GatewayEmbeddingClient` — тонка обгортка поверх `LLMGateway.embed(...)` із кешем запитів та `EmbeddingOutcome` (повертає причину помилки замість тихого ковтання). |
+| `app/gateway.py` | Шлюз LLM і ембедінгів | Єдина точка входу для `generate()` та `embed()`: `BudgetTracker`, `CircuitBreaker`, `Semaphore`, повтори з backoff і дедлайном, телеметрія. |
+| `app/providers/` | Абстракція провайдера | `BaseProvider`, `OpenAICompatProvider` (чат + ембедінги через єдиний `OpenAI` клієнт), `MockProvider` (детерміновані відповіді й вектори + ін'єкція збоїв), `RecordedProvider` (`record`/`replay`/`passthrough`). |
+| `app/storage.py` | Сховище історії | `BaseStorage` і `SQLiteStorage` (запити, редагування, підтвердження). |
+| `app/models.py`, `app/settings.py`, `app/telemetry.py`, `app/budget.py`, `app/cache.py`, `app/text_utils.py`, `app/football_facts.py` | Контракти й інфраструктура | Pydantic-схеми, fail-fast конфігурація `.env`, JSON-журнал із білим списком полів, облік денного бюджету, TTL-кеш, парсер хвилин, live-факти про футбол. |

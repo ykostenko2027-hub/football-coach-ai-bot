@@ -2,7 +2,7 @@ import hashlib
 import json
 from datetime import datetime, timezone
 from pathlib import Path
-from app.models import AppError, ProviderRequest, ProviderResult
+from app.models import AppError, EmbeddingRequest, EmbeddingResult, ProviderRequest, ProviderResult
 from app.providers.base import BaseProvider
 
 
@@ -63,3 +63,13 @@ class RecordedProvider(BaseProvider):
         if self.real_provider:
             return self.real_provider.generate(request)
         raise AppError("configuration_error", "No provider available", False, 500)
+
+    def embed(self, request: EmbeddingRequest) -> EmbeddingResult:
+        if self.mode in ("record", "passthrough") and self.real_provider is not None:
+            return self.real_provider.embed(request)
+        raise AppError(
+            "embeddings_unsupported",
+            "Embeddings are disabled in replay mode",
+            retryable=False,
+            status_code=501,
+        )

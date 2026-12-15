@@ -1,5 +1,10 @@
+from dataclasses import dataclass
 import math
-from openai import OpenAI
+from typing import TYPE_CHECKING
+from app.models import AppError, EmbeddingRequest
+
+if TYPE_CHECKING:
+    from app.gateway import LLMGateway
 
 
 def normalize_vector(vec: list[float]) -> list[float]:
@@ -21,60 +26,95 @@ def cosine_similarity(a: list[float], b: list[float]) -> float:
     return dot / denom
 
 
-class GeminiEmbeddingClient:
+@dataclass
+class EmbeddingOutcome:
+    vector: list[float] | None
+    error_kind: str | None = None
+
+    @property
+    def degraded(self) -> bool:
+        return self.error_kind is not None
+
+
+class GatewayEmbeddingClient:
+    """Embedding client that routes every call through LLMGateway (budget, retries, breaker, logs)."""
+
     def __init__(
         self,
-        api_key: str,
-        base_url: str = "https://generativelanguage.googleapis.com/v1beta/openai/",
+        gateway: "LLMGateway",
         model: str = "gemini-embedding-001",
         dimensions: int = 256,
         timeout_s: float = 4.0,
+        connect_timeout_s: float = 3.0,
     ) -> None:
-        self.api_key = api_key
-        self.base_url = base_url
+        self.gateway = gateway
         self.model = model
         self.dimensions = dimensions
         self.timeout_s = timeout_s
-        self._client: OpenAI | None = None
+        self.connect_timeout_s = connect_timeout_s
         self._query_cache: dict[str, list[float]] = {}
+        self.last_error_kind: str | None = None
 
-    def _get_client(self) -> OpenAI:
-        if self._client is None:
-            self._client = OpenAI(
-                api_key=self.api_key,
-                base_url=self.base_url,
-                timeout=self.timeout_s,
-                max_retries=0,
-            )
-        return self._client
-
-    def embed_texts(self, texts: list[str]) -> list[list[float]] | None:
-        if not texts or not self.api_key:
+    def embed_texts(
+        self,
+        texts: list[str],
+        request_id: str = "embed-batch",
+    ) -> list[list[float]] | None:
+        self.last_error_kind = None
+        if not texts:
             return None
+        req = EmbeddingRequest(
+            request_id=request_id,
+            texts=texts,
+            model=self.model,
+            dimensions=self.dimensions,
+            timeout_s=self.timeout_s,
+            connect_timeout_s=self.connect_timeout_s,
+        )
         try:
-            resp = self._get_client().embeddings.create(
-                model=self.model,
-                input=texts,
-                dimensions=self.dimensions,
-            )
-            ordered = sorted(
-                enumerate(resp.data),
-                key=lambda pair: pair[0] if pair[1].index is None else pair[1].index,
-            )
-            return [normalize_vector(list(item.embedding)) for _, item in ordered]
-        except Exception:
+            res = self.gateway.embed(req)
+            return res.vectors
+        except AppError as err:
+            self.last_error_kind = err.kind
             return None
 
-    def embed_query(self, text: str) -> list[float] | None:
+    def embed_query_with_status(
+        self,
+        text: str,
+        request_id: str = "embed-query",
+    ) -> EmbeddingOutcome:
+        self.last_error_kind = None
         key = text.strip().lower()
         if not key:
-            return None
+            return EmbeddingOutcome(vector=None, error_kind=None)
         if key in self._query_cache:
-            return self._query_cache[key]
-        vecs = self.embed_texts([text])
+            return EmbeddingOutcome(vector=self._query_cache[key], error_kind=None)
+        vecs = self.embed_texts([text], request_id=request_id)
         if not vecs:
-            return None
+            return EmbeddingOutcome(vector=None, error_kind=self.last_error_kind or "embedding_failed")
         if len(self._query_cache) >= 256:
             self._query_cache.clear()
         self._query_cache[key] = vecs[0]
-        return vecs[0]
+        return EmbeddingOutcome(vector=vecs[0], error_kind=None)
+
+    def embed_query(self, text: str, request_id: str = "embed-query") -> list[float] | None:
+        return self.embed_query_with_status(text, request_id=request_id).vector
+
+
+def build_gateway_embedder(
+    gateway: "LLMGateway",
+    model: str = "gemini-embedding-001",
+    dimensions: int = 256,
+    timeout_s: float = 4.0,
+    connect_timeout_s: float = 3.0,
+) -> GatewayEmbeddingClient:
+    return GatewayEmbeddingClient(
+        gateway=gateway,
+        model=model,
+        dimensions=dimensions,
+        timeout_s=timeout_s,
+        connect_timeout_s=connect_timeout_s,
+    )
+
+
+GeminiEmbeddingClient = GatewayEmbeddingClient

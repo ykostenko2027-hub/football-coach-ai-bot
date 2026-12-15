@@ -1,3 +1,4 @@
+import math
 import httpx
 from openai import (
     APIConnectionError,
@@ -8,8 +9,15 @@ from openai import (
     OpenAI,
     RateLimitError,
 )
-from app.models import AppError, ProviderRequest, ProviderResult
+from app.models import AppError, EmbeddingRequest, EmbeddingResult, ProviderRequest, ProviderResult
 from app.providers.base import BaseProvider
+
+
+def _normalize_vector(vec: list[float]) -> list[float]:
+    norm = math.sqrt(sum(v * v for v in vec))
+    if norm <= 0.0:
+        return [0.0 for _ in vec]
+    return [round(v / norm, 6) for v in vec]
 
 
 class OpenAICompatProvider(BaseProvider):
@@ -89,4 +97,56 @@ class OpenAICompatProvider(BaseProvider):
             input_tokens=in_tokens,
             output_tokens=out_tokens,
             cost_usd=cost,
+        )
+
+    def _calc_embed_cost(self, model: str, in_tokens: int) -> float:
+        m = model.lower()
+        if "embedding" in m:
+            in_rate = 0.15 / 1_000_000
+        else:
+            in_rate = 0.10 / 1_000_000
+        return round(in_tokens * in_rate, 6)
+
+    def embed(self, request: EmbeddingRequest) -> EmbeddingResult:
+        if not request.texts:
+            return EmbeddingResult(vectors=[], model=request.model, input_tokens=0, cost_usd=0.0)
+        try:
+            resp = self.client.embeddings.create(
+                model=request.model,
+                input=request.texts,
+                dimensions=request.dimensions,
+                timeout=httpx.Timeout(
+                    request.timeout_s,
+                    connect=request.connect_timeout_s,
+                    read=request.timeout_s,
+                ),
+            )
+        except APITimeoutError as e:
+            raise AppError("timeout", "Embedding request timed out", True, 504) from e
+        except RateLimitError as e:
+            raise AppError("rate_limit", "Embedding rate limit exceeded", True, 429) from e
+        except (APIConnectionError, InternalServerError) as e:
+            raise AppError("unavailable", "Embedding provider unavailable", True, 503) from e
+        except AuthenticationError as e:
+            raise AppError("auth", "Authentication failed for embeddings", False, 401) from e
+        except BadRequestError as e:
+            raise AppError("bad_request", f"Bad embedding request: {str(e)[:150]}", False, 400) from e
+        except Exception as e:
+            raise AppError("provider_error", f"Embedding provider error: {str(e)[:150]}", False, 500) from e
+
+        ordered = sorted(
+            enumerate(resp.data),
+            key=lambda pair: pair[0] if pair[1].index is None else pair[1].index,
+        )
+        vectors = [_normalize_vector(list(item.embedding)) for _, item in ordered]
+        in_tokens = (
+            resp.usage.prompt_tokens
+            if getattr(resp, "usage", None) and getattr(resp.usage, "prompt_tokens", None)
+            else max(1, sum(len(t) for t in request.texts) // 4)
+        )
+        return EmbeddingResult(
+            vectors=vectors,
+            model=request.model,
+            input_tokens=in_tokens,
+            cost_usd=self._calc_embed_cost(request.model, in_tokens),
         )

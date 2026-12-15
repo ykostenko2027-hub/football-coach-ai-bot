@@ -174,6 +174,25 @@ class ProviderResult(BaseModel):
     attempts: int = 1
     detected_intent: str | None = None
     sources: list[KnowledgeHit] = Field(default_factory=list)
+    rag_degraded: bool = False
+
+
+class EmbeddingRequest(BaseModel):
+    request_id: str
+    texts: list[str]
+    model: str = "gemini-embedding-001"
+    dimensions: int = 256
+    timeout_s: float = 4.0
+    connect_timeout_s: float = 3.0
+
+
+class EmbeddingResult(BaseModel):
+    vectors: list[list[float]]
+    model: str
+    input_tokens: int = 0
+    cost_usd: float = 0.0
+    provider_kind: str = "main"
+    attempts: int = 1
 
 
 class RequestRecord(BaseModel):

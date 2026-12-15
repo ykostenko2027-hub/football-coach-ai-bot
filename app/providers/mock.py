@@ -1,11 +1,16 @@
+import hashlib
 import json
+import math
 from pathlib import Path
 import random
+import re
 import time
 from app.models import (
     AppError,
     CoachStructuredOutput,
     DrillItem,
+    EmbeddingRequest,
+    EmbeddingResult,
     MotivationSpeech,
     NewsCuratedOutput,
     ProviderRequest,
@@ -607,5 +612,26 @@ class MockProvider(BaseProvider):
             model=request.model,
             input_tokens=max(10, len(request.system_prompt + request.user_text) // 4),
             output_tokens=max(20, len(payload) // 4),
+            cost_usd=0.0,
+        )
+
+    def embed(self, request: EmbeddingRequest) -> EmbeddingResult:
+        if self.delay_ms > 0:
+            time.sleep(self.delay_ms / 1000.0)
+        failed = self._maybe_fail(request.model)
+        if failed is not None:
+            raise AppError("invalid_output", "Mock embedding returned invalid payload", False, 502)
+        vectors: list[list[float]] = []
+        dims = max(8, request.dimensions)
+        for text in request.texts:
+            digest = hashlib.sha256(text.strip().lower().encode("utf-8")).digest()
+            raw = [((digest[i % len(digest)] / 127.5) - 1.0) for i in range(dims)]
+            norm = math.sqrt(sum(v * v for v in raw)) or 1.0
+            vectors.append([round(v / norm, 6) for v in raw])
+        in_tokens = max(1, sum(len(t) for t in request.texts) // 4) if request.texts else 0
+        return EmbeddingResult(
+            vectors=vectors,
+            model=request.model,
+            input_tokens=in_tokens,
             cost_usd=0.0,
         )

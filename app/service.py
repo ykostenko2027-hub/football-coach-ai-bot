@@ -11,7 +11,7 @@ from app.models import (
     HealthResponse,
     RequestRecord,
 )
-from app.orchestration import CoachOrchestrator, get_passed_checks, validate_output
+from app.coach import CoachOrchestrator, get_passed_checks, validate_output
 from app.settings import Settings
 from app.storage import BaseStorage
 from app.telemetry import TelemetryLogger
@@ -181,6 +181,7 @@ class CoachService:
                 has_sources=bool(result.sources),
                 kb_hits=result.sources,
                 detected_intent=result.detected_intent,
+                rag_degraded=result.rag_degraded,
             ),
         )
         if idempotency_key:
@@ -261,9 +262,28 @@ class CoachService:
             uptime_s=uptime_s,
         )
 
-    def search_knowledge(self, query: str, top_k: int = 3) -> dict:
-        intent, hits = self.orchestrator.kb.search(query, top_k=top_k)
-        return {"query": query, "detected_intent": intent, "hits": [h.model_dump() for h in hits]}
+    def search_knowledge(self, query: str, top_k: int = 3, request_id: str = "kb-search") -> dict:
+        intent, hits, meta = self.orchestrator.kb.search_with_meta(
+            query, top_k=top_k, request_id=request_id
+        )
+        if meta.degraded:
+            self.telemetry.log(
+                request_id,
+                "service",
+                "embeddings_degraded",
+                stage="knowledge",
+                level="WARNING",
+                error_kind=meta.error_kind or "embedding_failed",
+                rag_status="lexical_degraded",
+                fallback=True,
+            )
+        return {
+            "query": query,
+            "detected_intent": intent,
+            "rag_mode": meta.rag_mode,
+            "rag_degraded": meta.degraded,
+            "hits": [h.model_dump() for h in hits],
+        }
 
     def get_history(self, limit: int = 20) -> list[RequestRecord]:
         return self.storage.list_records(limit=limit)

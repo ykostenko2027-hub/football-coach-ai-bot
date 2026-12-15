@@ -1,8 +1,10 @@
 import argparse
 import json
-from app.embeddings import GeminiEmbeddingClient
+from app.embeddings import GatewayEmbeddingClient
+from app.gateway import LLMGateway
 from app.knowledge import FootballKnowledgeBase
 from app.settings import load_settings
+from app.telemetry import TelemetryLogger
 
 RAG_BENCHMARK_CASES = [
     {
@@ -133,12 +135,14 @@ def evaluate_rag(db_path: str = ":memory:", use_live_embeddings: bool = False) -
     if use_live_embeddings:
         s = load_settings()
         if s.llm_api_key.strip():
-            embedder = GeminiEmbeddingClient(
-                api_key=s.llm_api_key,
-                base_url=s.llm_base_url,
+            tel = TelemetryLogger(s.log_file)
+            gw = LLMGateway(s, tel)
+            embedder = GatewayEmbeddingClient(
+                gateway=gw,
                 model=s.embedding_model,
                 dimensions=s.embedding_dimensions,
                 timeout_s=8.0,
+                connect_timeout_s=s.connect_timeout_s,
             )
     kb = FootballKnowledgeBase(db_path=db_path, embedder=embedder)
     hits_at_1 = 0
