@@ -97,8 +97,9 @@ def format_coach_reply(resp: CoachResponse) -> str:
             f"\n1️⃣ <b>Розминка ({p.warmup.duration_minutes} хв):</b> {html.escape(p.warmup.description)}",
         ]
         for dr in p.drills:
+            reps = f" ({html.escape(dr.reps_or_intensity)})" if dr.reps_or_intensity else ""
             parts.append(
-                f"▶ <b>Вправа {dr.order} ({dr.duration_minutes} хв):</b> {html.escape(dr.name)}\n"
+                f"▶ <b>Вправа {dr.order} ({dr.duration_minutes} хв):</b> {html.escape(dr.name)}{reps}\n"
                 f"<i>💡 {html.escape(dr.technique_tip)}</i>"
             )
         parts.append(
@@ -108,10 +109,15 @@ def format_coach_reply(resp: CoachResponse) -> str:
         body = "\n".join(parts)
     elif out.mode == "rule_explanation" and out.rule_explanation:
         r = out.rule_explanation
+        verdict = (
+            f"\n\n🎯 <b>Вердикт:</b> {html.escape(r.verdict_on_user_situation)}"
+            if r.verdict_on_user_situation
+            else ""
+        )
         body = (
             f"📖 <b>{html.escape(r.topic)}</b>\n\n"
             f"⚖️ <b>IFAB:</b> {html.escape(r.official_ifab_rule)}\n\n"
-            f"💡 <b>Простими словами:</b> {html.escape(r.simple_analogy)}"
+            f"💡 <b>Простими словами:</b> {html.escape(r.simple_analogy)}{verdict}"
         )
     elif out.mode == "motivation" and out.motivation:
         m = out.motivation
