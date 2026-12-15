@@ -1,0 +1,10 @@
+{
+  "hash": "4703c8b1bc2d4c6a",
+  "request_preview": "Маю рівно 5 хвилин перед уроком і м'яч, дай міні-руханку.",
+  "model": "gemini-3.5-flash-lite",
+  "text": "{\n  \"mode\": \"training\",\n  \"workout_plan\": {\n    \"title\": \"Експрес-руханка з м'ячем\",\n    \"total_minutes\": 5,\n    \"target_skill\": \"контроль м'яча та розминка\",\n    \"equipment_needed\": [\n      \"м'яч\"\n    ],\n    \"warmup\": {\n      \"name\": \"Динамічна активація\",\n      \"duration_minutes\": 1,\n      \"description\": \"Легкі обертання суглобів та кілька нахилів без м'яча для розігріву.\"\n    },\n    \"drills\": [\n      {\n        \"order\": 1,\n        \"name\": \"Жонглювання або перебивання з ноги на ногу\",\n        \"duration_minutes\": 3,\n        \"reps_or_intensity\": \"Високий темп у зручному просторі\",\n        \"technique_tip\": \"Тримай м'яч під контролем, працюй м'яко напівзігнутими ногами.\"\n      }\n    ],\n    \"cooldown\": {\n      \"name\": \"Відновлення дихання\",\n      \"duration_minutes\": 1,\n      \"description\": \"Глибокі вдихи-видихи та легке розслаблення ніг перед уроком.\"\n    },\n    \"safety_note\": \"Виконуй вправи обережно, щоб не травмуватися перед навчанням.\"\n  },\n  \"rule_explanation\": null,\n  \"motivation\": null,\n  \"answer\": null,\n  \"missing_info\": null\n}",
+  "input_tokens": 1350,
+  "output_tokens": 386,
+  "cost_usd": 0.000289,
+  "recorded_at": "2026-12-15T15:17:12.773271+00:00"
+}

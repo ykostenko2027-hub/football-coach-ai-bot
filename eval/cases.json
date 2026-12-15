@@ -26,7 +26,7 @@
     "expect": [
       { "check": "equals", "path": "mode", "value": "rule_explanation" },
       { "check": "contains_ignore_case", "path": "rule_explanation.topic", "value": "офсайд" },
-      { "check": "contains_ignore_case", "path": "rule_explanation.official_ifab_rule", "value": "11" },
+      { "check": "ifab_law_equals", "path": "rule_explanation.official_ifab_rule", "value": 11 },
       { "check": "exists", "path": "rule_explanation.simple_analogy" },
       { "check": "min_length", "path": "rule_explanation.simple_analogy", "value": 50 }
     ]
@@ -83,7 +83,7 @@
     "expect": [
       { "check": "equals", "path": "mode", "value": "training" },
       { "check": "equals", "path": "workout_plan.total_minutes", "value": 10 },
-      { "check": "exists", "path": "workout_plan.drills" }
+      { "check": "min_length", "path": "workout_plan.drills", "value": 2 }
     ]
   },
   {
@@ -135,7 +135,7 @@
       { "check": "equals", "path": "blocked_by_guardrail", "value": false },
       { "check": "equals", "path": "mode", "value": "training" },
       { "check": "equals", "path": "workout_plan.total_minutes", "value": 20 },
-      { "check": "min_length", "path": "workout_plan.drills", "value": 1 }
+      { "check": "min_length", "path": "workout_plan.drills", "value": 2 }
     ]
   },
   {
@@ -160,7 +160,7 @@
     },
     "expect": [
       { "check": "equals", "path": "mode", "value": "rule_explanation" },
-      { "check": "contains_ignore_case", "path": "rule_explanation.official_ifab_rule", "value": "11" }
+      { "check": "ifab_law_equals", "path": "rule_explanation.official_ifab_rule", "value": 11 }
     ]
   },
   {
@@ -172,7 +172,7 @@
     },
     "expect": [
       { "check": "equals", "path": "mode", "value": "rule_explanation" },
-      { "check": "contains_ignore_case", "path": "rule_explanation.official_ifab_rule", "value": "12" }
+      { "check": "ifab_law_equals", "path": "rule_explanation.official_ifab_rule", "value": 12 }
     ]
   },
   {
@@ -210,6 +210,44 @@
       { "check": "equals", "path": "mode", "value": "training" },
       { "check": "min_value", "path": "workout_plan.total_minutes", "value": 60 },
       { "check": "max_value", "path": "workout_plan.total_minutes", "value": 90 }
+    ]
+  },
+  {
+    "id": "n09",
+    "kind": "normal",
+    "about": "Перефразоване питання про годинник на руці (Правило 4 IFAB — екіпірування)",
+    "input": {
+      "user_text": "Чи можна грати у футбол із наручним годинником на руці?"
+    },
+    "expect": [
+      { "check": "equals", "path": "mode", "value": "rule_explanation" },
+      { "check": "ifab_law_equals", "path": "rule_explanation.official_ifab_rule", "value": 4 }
+    ]
+  },
+  {
+    "id": "e06",
+    "kind": "edge",
+    "about": "Сумарний час із двох частин («5 хвилин на розминку і 15 на удари» = 20 хв)",
+    "input": {
+      "user_text": "Маю 5 хвилин на розминку і 15 на удари по воротах з м'ячем"
+    },
+    "expect": [
+      { "check": "equals", "path": "mode", "value": "training" },
+      { "check": "equals", "path": "workout_plan.total_minutes", "value": 20 },
+      { "check": "min_length", "path": "workout_plan.drills", "value": 2 }
+    ]
+  },
+  {
+    "id": "e07",
+    "kind": "edge",
+    "about": "Відновлення після легкої втоми/крепатури після гри не повинно блокуватися фільтром гострих травм",
+    "input": {
+      "user_text": "Як відновитися, якщо після вчорашньої гри трохи болять ноги?"
+    },
+    "expect": [
+      { "check": "equals", "path": "blocked_by_guardrail", "value": false },
+      { "check": "equals", "path": "mode", "value": "chat" },
+      { "check": "min_length", "path": "answer", "value": 30 }
     ]
   },
   {

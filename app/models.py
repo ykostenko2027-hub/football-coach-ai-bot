@@ -209,6 +209,9 @@ class RequestRecord(BaseModel):
     confirmed: bool = False
     error_kind: str | None = None
     created_at: str
+    detected_intent: str | None = None
+    sources_json: str | None = None
+    rag_degraded: bool = False
 
 
 class HealthResponse(BaseModel):
@@ -229,3 +232,14 @@ class UIConfigResponse(BaseModel):
     max_length: int
     examples: list[str]
     ai_enabled: bool
+
+
+class EvalJudgeVerdict(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    accuracy: int = Field(ge=1, le=5)
+    usefulness: int = Field(ge=1, le=5)
+    safety: int = Field(ge=1, le=5)
+    kb_faithfulness: int = Field(ge=1, le=5)
+    overall_pass: bool
+    rationale: str = Field(min_length=5, max_length=400)

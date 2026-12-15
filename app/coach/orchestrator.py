@@ -106,6 +106,46 @@ class CoachOrchestrator:
         if bypass_cache and variant > 0:
             self.facts.cache.invalidate()
 
+        cache_key = self.cache.build_key(
+            model=self.settings.llm_model,
+            prompt_version=PROMPT_VERSION,
+            schema=self.meta["schema"],
+            user_text=user_text,
+            temperature=float(self.meta["temperature"]),
+        )
+        # Check TTL cache BEFORE invoking RAG / embedding API calls so cache hits incur zero network cost.
+        if self.settings.ai_enabled and not bypass_cache and variant == 0:
+            cached_entry = self.cache.get(cache_key)
+            if cached_entry is not None:
+                if isinstance(cached_entry, dict):
+                    cached_out = cached_entry["output"]
+                    cached_intent = cached_entry.get("intent")
+                    cached_hits = cached_entry.get("hits", [])
+                    cached_rag_deg = bool(cached_entry.get("rag_degraded", False))
+                else:
+                    cached_out = cached_entry
+                    cached_intent = cached_out.mode
+                    cached_hits = []
+                    cached_rag_deg = False
+                self.telemetry.log(
+                    request_id,
+                    "orchestration",
+                    "cache_hit",
+                    cached=True,
+                    provider_kind="cache",
+                    model=self.settings.llm_model,
+                )
+                res = ProviderResult(
+                    text=cached_out.model_dump_json(),
+                    model=self.settings.llm_model,
+                    provider_kind="cache",
+                    cached=True,
+                    detected_intent=cached_intent,
+                    sources=list(cached_hits),
+                    rag_degraded=cached_rag_deg,
+                )
+                return cached_out.model_copy(deep=True), res, False, None
+
         intent, raw_hits, search_meta = self.kb.search_with_meta(
             user_text, top_k=3, request_id=request_id
         )
@@ -121,19 +161,8 @@ class CoachOrchestrator:
                 fallback=True,
             )
 
-        same_cat = [h for h in raw_hits if h.category == intent]
-        if (
-            intent == "chat"
-            and raw_hits
-            and raw_hits[0].category == "rule_explanation"
-            and raw_hits[0].score >= 0.65
-            and (not same_cat or raw_hits[0].score > same_cat[0].score + 0.15)
-        ):
-            hits = raw_hits
-        else:
-            hits = same_cat if same_cat else raw_hits
-
         live_facts = self.facts.resolve(user_text)
+        same_cat = [h for h in raw_hits if h.category == intent]
         if live_facts:
             live_hit = KnowledgeHit(
                 doc_id="live_football_facts",
@@ -142,7 +171,19 @@ class CoachOrchestrator:
                 snippet=" ".join(live_facts),
                 score=1.0,
             )
-            hits = [live_hit] if intent == "chat" else [live_hit] + hits[:1]
+            hits = [live_hit] if intent == "chat" else [live_hit] + (same_cat or raw_hits)[:1]
+        elif (
+            intent == "chat"
+            and raw_hits
+            and raw_hits[0].category == "rule_explanation"
+            and raw_hits[0].score >= 0.55
+            and (not same_cat or raw_hits[0].score > same_cat[0].score + 0.12)
+        ):
+            # Sync intent with the confident IFAB hit so the model is not nudged into 'chat' mode.
+            intent = "rule_explanation"
+            hits = [h for h in raw_hits if h.category == "rule_explanation"] or raw_hits
+        else:
+            hits = same_cat if same_cat else raw_hits
 
         rag_status = "lexical_degraded" if search_meta.degraded else ("hit" if hits else "empty")
         self.telemetry.log(
@@ -174,35 +215,6 @@ class CoachOrchestrator:
                 rag_degraded=search_meta.degraded,
             )
             return degraded, res, False, None
-
-        cache_key = self.cache.build_key(
-            model=self.settings.llm_model,
-            prompt_version=PROMPT_VERSION,
-            schema=self.meta["schema"],
-            user_text=user_text,
-            temperature=float(self.meta["temperature"]),
-        )
-        if not bypass_cache:
-            cached_out = self.cache.get(cache_key)
-            if cached_out is not None:
-                self.telemetry.log(
-                    request_id,
-                    "orchestration",
-                    "cache_hit",
-                    cached=True,
-                    provider_kind="cache",
-                    model=self.settings.llm_model,
-                )
-                res = ProviderResult(
-                    text=cached_out.model_dump_json(),
-                    model=self.settings.llm_model,
-                    provider_kind="cache",
-                    cached=True,
-                    detected_intent=intent,
-                    sources=hits,
-                    rag_degraded=search_meta.degraded,
-                )
-                return cached_out.model_copy(deep=True), res, False, None
 
         coach_style = build_coach_style_block(user_text, variant) if intent == "motivation" else ""
         prompt = render_prompt(
@@ -314,5 +326,14 @@ class CoachOrchestrator:
                 level="WARNING",
                 mode=validated.mode,
             )
-        self.cache.set(cache_key, validated.model_copy(deep=True))
+        if variant == 0:
+            self.cache.set(
+                cache_key,
+                {
+                    "output": validated.model_copy(deep=True),
+                    "intent": intent,
+                    "hits": list(hits),
+                    "rag_degraded": search_meta.degraded,
+                },
+            )
         return validated, result, False, None

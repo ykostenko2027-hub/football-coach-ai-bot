@@ -1,0 +1,1110 @@
+{
+  "mode": "offline_lexical",
+  "kb_stats": {
+    "total_docs": 29,
+    "indexed_vectors": 29,
+    "ifab_laws_covered": 17,
+    "live_embeddings": false
+  },
+  "total_cases": 68,
+  "recall_at_1": 0.868,
+  "recall_at_3": 0.926,
+  "intent_accuracy": 1.0,
+  "core": {
+    "total_cases": 24,
+    "recall_at_1": 1.0,
+    "recall_at_3": 1.0,
+    "intent_accuracy": 1.0,
+    "degraded_queries": 0
+  },
+  "independent": {
+    "total_cases": 24,
+    "recall_at_1": 0.833,
+    "recall_at_3": 0.917,
+    "intent_accuracy": 1.0,
+    "degraded_queries": 0
+  },
+  "holdout": {
+    "total_cases": 20,
+    "recall_at_1": 0.75,
+    "recall_at_3": 0.85,
+    "intent_accuracy": 1.0,
+    "degraded_queries": 0
+  },
+  "details": [
+    {
+      "suite": "core",
+      "query": "Захисник випадково зрізав м'яч, а нападник стояв за спинами — чи буде поза грою?",
+      "expected_intent": "rule_explanation",
+      "got_intent": "rule_explanation",
+      "expected_doc": "ifab_11_offside",
+      "top3_docs": [
+        "ifab_11_offside",
+        "ifab_09_ball_in_out",
+        "ifab_06_other_officials"
+      ],
+      "hit_at_1": true,
+      "hit_at_3": true,
+      "intent_ok": true,
+      "rag_mode": "lexical"
+    },
+    {
+      "suite": "core",
+      "query": "Чи зарахують гол після відскоку від штанги, якщо гравець був в офсайді?",
+      "expected_intent": "rule_explanation",
+      "got_intent": "rule_explanation",
+      "expected_doc": "ifab_11_offside",
+      "top3_docs": [
+        "ifab_11_offside",
+        "ifab_14_penalty",
+        "ifab_09_ball_in_out"
+      ],
+      "hit_at_1": true,
+      "hit_at_3": true,
+      "intent_ok": true,
+      "rag_mode": "lexical"
+    },
+    {
+      "suite": "core",
+      "query": "Гравець впав на газон і сперся опорною рукою, в яку влучив м'яч у штрафному",
+      "expected_intent": "rule_explanation",
+      "got_intent": "rule_explanation",
+      "expected_doc": "ifab_12_handball",
+      "top3_docs": [
+        "ifab_12_handball",
+        "ifab_08_start_restart",
+        "ifab_12_backpass"
+      ],
+      "hit_at_1": true,
+      "hit_at_3": true,
+      "intent_ok": true,
+      "rag_mode": "lexical"
+    },
+    {
+      "suite": "core",
+      "query": "За фол останньої надії у штрафному при спробі зіграти в м'яч дають червону чи гірчичник?",
+      "expected_intent": "rule_explanation",
+      "got_intent": "rule_explanation",
+      "expected_doc": "ifab_12_fouls_cards",
+      "top3_docs": [
+        "ifab_12_fouls_cards",
+        "ifab_05_referee",
+        "ifab_04_equipment"
+      ],
+      "hit_at_1": true,
+      "hit_at_3": true,
+      "intent_ok": true,
+      "rag_mode": "lexical"
+    },
+    {
+      "suite": "core",
+      "query": "Захисник віддав пас ногою назад воротарю, і той забрав м'яч у руки",
+      "expected_intent": "rule_explanation",
+      "got_intent": "rule_explanation",
+      "expected_doc": "ifab_12_backpass",
+      "top3_docs": [
+        "ifab_12_backpass",
+        "ifab_11_offside",
+        "ifab_08_start_restart"
+      ],
+      "hit_at_1": true,
+      "hit_at_3": true,
+      "intent_ok": true,
+      "rag_mode": "lexical"
+    },
+    {
+      "suite": "core",
+      "query": "На якій відстані має стояти стінка під час штрафного удару і коли піднята рука арбітра?",
+      "expected_intent": "rule_explanation",
+      "got_intent": "rule_explanation",
+      "expected_doc": "ifab_13_free_kicks",
+      "top3_docs": [
+        "ifab_13_free_kicks",
+        "ifab_12_handball",
+        "ifab_08_start_restart"
+      ],
+      "hit_at_1": true,
+      "hit_at_3": true,
+      "intent_ok": true,
+      "rag_mode": "lexical"
+    },
+    {
+      "suite": "core",
+      "query": "Пробив пенальті в штангу і сам добив у порожні ворота без дотику кіпера",
+      "expected_intent": "rule_explanation",
+      "got_intent": "rule_explanation",
+      "expected_doc": "ifab_14_penalty",
+      "top3_docs": [
+        "ifab_14_penalty",
+        "ifab_10_outcome",
+        "ifab_01_field"
+      ],
+      "hit_at_1": true,
+      "hit_at_3": true,
+      "intent_ok": true,
+      "rag_mode": "lexical"
+    },
+    {
+      "suite": "core",
+      "query": "Чи зарахують гол, якщо кинути м'яч з ауту напряму у ворота?",
+      "expected_intent": "rule_explanation",
+      "got_intent": "rule_explanation",
+      "expected_doc": "ifab_15_throw_in",
+      "top3_docs": [
+        "ifab_15_throw_in",
+        "ifab_16_goal_kick",
+        "ifab_17_corner_kick"
+      ],
+      "hit_at_1": true,
+      "hit_at_3": true,
+      "intent_ok": true,
+      "rag_mode": "lexical"
+    },
+    {
+      "suite": "core",
+      "query": "Чи можна приймати пас всередині власного штрафного після удару від воріт?",
+      "expected_intent": "rule_explanation",
+      "got_intent": "rule_explanation",
+      "expected_doc": "ifab_16_goal_kick",
+      "top3_docs": [
+        "ifab_16_goal_kick",
+        "ifab_01_field",
+        "ifab_14_penalty"
+      ],
+      "hit_at_1": true,
+      "hit_at_3": true,
+      "intent_ok": true,
+      "rag_mode": "lexical"
+    },
+    {
+      "suite": "core",
+      "query": "Чи зарахують гол напряму з кутового удару і чи буває там офсайд?",
+      "expected_intent": "rule_explanation",
+      "got_intent": "rule_explanation",
+      "expected_doc": "ifab_17_corner_kick",
+      "top3_docs": [
+        "ifab_17_corner_kick",
+        "ifab_11_offside",
+        "ifab_16_goal_kick"
+      ],
+      "hit_at_1": true,
+      "hit_at_3": true,
+      "intent_ok": true,
+      "rag_mode": "lexical"
+    },
+    {
+      "suite": "core",
+      "query": "У яких випадках втручається система VAR і коли працює принцип переваги?",
+      "expected_intent": "rule_explanation",
+      "got_intent": "rule_explanation",
+      "expected_doc": "ifab_05_referee",
+      "top3_docs": [
+        "ifab_05_referee",
+        "ifab_06_other_officials",
+        "ifab_11_offside"
+      ],
+      "hit_at_1": true,
+      "hit_at_3": true,
+      "intent_ok": true,
+      "rag_mode": "lexical"
+    },
+    {
+      "suite": "core",
+      "query": "Які офіційні розміри футбольних воріт та штрафного майданчика?",
+      "expected_intent": "rule_explanation",
+      "got_intent": "rule_explanation",
+      "expected_doc": "ifab_01_field",
+      "top3_docs": [
+        "ifab_01_field",
+        "ifab_16_goal_kick",
+        "ifab_06_other_officials"
+      ],
+      "hit_at_1": true,
+      "hit_at_3": true,
+      "intent_ok": true,
+      "rag_mode": "lexical"
+    },
+    {
+      "suite": "core",
+      "query": "Скільки замін дозволено у матчі і який мінімум гравців на полі?",
+      "expected_intent": "rule_explanation",
+      "got_intent": "rule_explanation",
+      "expected_doc": "ifab_03_players",
+      "top3_docs": [
+        "ifab_03_players",
+        "ifab_07_duration",
+        "ifab_02_ball"
+      ],
+      "hit_at_1": true,
+      "hit_at_3": true,
+      "intent_ok": true,
+      "rag_mode": "lexical"
+    },
+    {
+      "suite": "core",
+      "query": "Чи можна грати у сережках, якщо заклеїти їх пластиром?",
+      "expected_intent": "rule_explanation",
+      "got_intent": "rule_explanation",
+      "expected_doc": "ifab_04_equipment",
+      "top3_docs": [
+        "ifab_04_equipment"
+      ],
+      "hit_at_1": true,
+      "hit_at_3": true,
+      "intent_ok": true,
+      "rag_mode": "lexical"
+    },
+    {
+      "suite": "core",
+      "query": "Що робить арбітр, якщо м'яч влучив у нього і змінив володіння?",
+      "expected_intent": "rule_explanation",
+      "got_intent": "rule_explanation",
+      "expected_doc": "ifab_08_start_restart",
+      "top3_docs": [
+        "ifab_08_start_restart",
+        "ifab_09_ball_in_out",
+        "ifab_06_other_officials"
+      ],
+      "hit_at_1": true,
+      "hit_at_3": true,
+      "intent_ok": true,
+      "rag_mode": "lexical"
+    },
+    {
+      "suite": "core",
+      "query": "Чи переносяться жовті картки з основного часу на серію післяматчевих пенальті?",
+      "expected_intent": "rule_explanation",
+      "got_intent": "rule_explanation",
+      "expected_doc": "ifab_10_outcome",
+      "top3_docs": [
+        "ifab_10_outcome",
+        "ifab_12_fouls_cards",
+        "ifab_14_penalty"
+      ],
+      "hit_at_1": true,
+      "hit_at_3": true,
+      "intent_ok": true,
+      "rag_mode": "lexical"
+    },
+    {
+      "suite": "core",
+      "query": "Як варто бити штрафний удар на точність?",
+      "expected_intent": "training",
+      "got_intent": "training",
+      "expected_doc": "train_free_kick_technique",
+      "top3_docs": [
+        "train_free_kick_technique",
+        "train_shooting_finishing",
+        "train_endurance_agility"
+      ],
+      "hit_at_1": true,
+      "hit_at_3": true,
+      "intent_ok": true,
+      "rag_mode": "lexical"
+    },
+    {
+      "suite": "core",
+      "query": "йоу є мнєч і бетонна стіна 15 хв хочу потренувати прийом шведкою",
+      "expected_intent": "training",
+      "got_intent": "training",
+      "expected_doc": "train_wall_first_touch",
+      "top3_docs": [
+        "train_wall_first_touch",
+        "train_endurance_agility",
+        "train_shooting_finishing"
+      ],
+      "hit_at_1": true,
+      "hit_at_3": true,
+      "intent_ok": true,
+      "rag_mode": "lexical"
+    },
+    {
+      "suite": "core",
+      "query": "Маю 4 пластикові пляшки замість фішок і 20 хвилин на дриблінг у дворі",
+      "expected_intent": "training",
+      "got_intent": "training",
+      "expected_doc": "train_dribbling_tight_space",
+      "top3_docs": [
+        "train_dribbling_tight_space",
+        "train_endurance_agility",
+        "train_shooting_finishing"
+      ],
+      "hit_at_1": true,
+      "hit_at_3": true,
+      "intent_ok": true,
+      "rag_mode": "lexical"
+    },
+    {
+      "suite": "core",
+      "query": "Хочу поставити сильний удар підйомом і точність у кут воріт за 25 хв",
+      "expected_intent": "training",
+      "got_intent": "training",
+      "expected_doc": "train_shooting_finishing",
+      "top3_docs": [
+        "train_shooting_finishing",
+        "train_free_kick_technique",
+        "train_endurance_agility"
+      ],
+      "hit_at_1": true,
+      "hit_at_3": true,
+      "intent_ok": true,
+      "rag_mode": "lexical"
+    },
+    {
+      "suite": "core",
+      "query": "Як правильно розташовувати корпус центральному захиснику при обороні один в один?",
+      "expected_intent": "chat",
+      "got_intent": "chat",
+      "expected_doc": "tactics_center_back",
+      "top3_docs": [
+        "tactics_center_back",
+        "tactics_striker_pressing",
+        "tactics_injury_prevention"
+      ],
+      "hit_at_1": true,
+      "hit_at_3": true,
+      "intent_ok": true,
+      "rag_mode": "lexical"
+    },
+    {
+      "suite": "core",
+      "query": "Як грати півзахиснику в центрі поля у форматі 5х5 і навіщо сканувати поле?",
+      "expected_intent": "chat",
+      "got_intent": "chat",
+      "expected_doc": "tactics_midfielder_scanning",
+      "top3_docs": [
+        "tactics_midfielder_scanning",
+        "tactics_center_back",
+        "tactics_striker_pressing"
+      ],
+      "hit_at_1": true,
+      "hit_at_3": true,
+      "intent_ok": true,
+      "rag_mode": "lexical"
+    },
+    {
+      "suite": "core",
+      "query": "Як уникнути травм на тренуванні з футболу?",
+      "expected_intent": "chat",
+      "got_intent": "chat",
+      "expected_doc": "tactics_injury_prevention",
+      "top3_docs": [
+        "tactics_injury_prevention",
+        "tactics_center_back"
+      ],
+      "hit_at_1": true,
+      "hit_at_3": true,
+      "intent_ok": true,
+      "rag_mode": "lexical"
+    },
+    {
+      "suite": "core",
+      "query": "Налаштуй на фінал у стилі Гвардіоли, бо мандраж перед грою",
+      "expected_intent": "motivation",
+      "got_intent": "motivation",
+      "expected_doc": "motivation_coaches",
+      "top3_docs": [
+        "motivation_coaches"
+      ],
+      "hit_at_1": true,
+      "hit_at_3": true,
+      "intent_ok": true,
+      "rag_mode": "lexical"
+    },
+    {
+      "suite": "independent",
+      "query": "Чи можна грати з годинником на руці?",
+      "expected_intent": "rule_explanation",
+      "got_intent": "rule_explanation",
+      "expected_doc": "ifab_04_equipment",
+      "top3_docs": [
+        "ifab_04_equipment"
+      ],
+      "hit_at_1": true,
+      "hit_at_3": true,
+      "intent_ok": true,
+      "rag_mode": "lexical"
+    },
+    {
+      "suite": "independent",
+      "query": "Чи можна віддати пас головою воротарю, щоб він взяв у руки?",
+      "expected_intent": "rule_explanation",
+      "got_intent": "rule_explanation",
+      "expected_doc": "ifab_12_backpass",
+      "top3_docs": [
+        "ifab_12_backpass",
+        "ifab_11_offside",
+        "ifab_12_handball"
+      ],
+      "hit_at_1": true,
+      "hit_at_3": true,
+      "intent_ok": true,
+      "rag_mode": "lexical"
+    },
+    {
+      "suite": "independent",
+      "query": "Коли м'яч вважається таким, що вийшов за межі поля?",
+      "expected_intent": "rule_explanation",
+      "got_intent": "rule_explanation",
+      "expected_doc": "ifab_09_ball_in_out",
+      "top3_docs": [
+        "ifab_09_ball_in_out",
+        "ifab_15_throw_in",
+        "ifab_08_start_restart"
+      ],
+      "hit_at_1": true,
+      "hit_at_3": true,
+      "intent_ok": true,
+      "rag_mode": "lexical"
+    },
+    {
+      "suite": "independent",
+      "query": "Скільки метрів від лінії воріт до 11-метрової позначки і яка висота перекладини?",
+      "expected_intent": "rule_explanation",
+      "got_intent": "rule_explanation",
+      "expected_doc": "ifab_01_field",
+      "top3_docs": [
+        "ifab_01_field",
+        "ifab_14_penalty",
+        "ifab_10_outcome"
+      ],
+      "hit_at_1": true,
+      "hit_at_3": true,
+      "intent_ok": true,
+      "rag_mode": "lexical"
+    },
+    {
+      "suite": "independent",
+      "query": "Що буде, якщо під час матчу м'яч луснув або на газон вилетів зайвий м'яч?",
+      "expected_intent": "rule_explanation",
+      "got_intent": "rule_explanation",
+      "expected_doc": "ifab_02_ball",
+      "top3_docs": [
+        "ifab_03_players",
+        "ifab_07_duration",
+        "ifab_10_outcome"
+      ],
+      "hit_at_1": false,
+      "hit_at_3": false,
+      "intent_ok": true,
+      "rag_mode": "lexical"
+    },
+    {
+      "suite": "independent",
+      "query": "Чи може польовий гравець стати у ворота замість голкіпера під час гри?",
+      "expected_intent": "rule_explanation",
+      "got_intent": "rule_explanation",
+      "expected_doc": "ifab_03_players",
+      "top3_docs": [
+        "ifab_03_players",
+        "ifab_15_throw_in",
+        "ifab_12_backpass"
+      ],
+      "hit_at_1": true,
+      "hit_at_3": true,
+      "intent_ok": true,
+      "rag_mode": "lexical"
+    },
+    {
+      "suite": "independent",
+      "query": "У яких саме епізодах відеоарбітр має право втрутитися і переглянути рішення?",
+      "expected_intent": "rule_explanation",
+      "got_intent": "rule_explanation",
+      "expected_doc": "ifab_05_referee",
+      "top3_docs": [
+        "ifab_06_other_officials",
+        "ifab_05_referee",
+        "ifab_07_duration"
+      ],
+      "hit_at_1": false,
+      "hit_at_3": true,
+      "intent_ok": true,
+      "rag_mode": "lexical"
+    },
+    {
+      "suite": "independent",
+      "query": "За що на матчі відповідає резервний суддя біля лави запасних?",
+      "expected_intent": "rule_explanation",
+      "got_intent": "rule_explanation",
+      "expected_doc": "ifab_06_other_officials",
+      "top3_docs": [
+        "ifab_06_other_officials",
+        "ifab_03_players",
+        "ifab_05_referee"
+      ],
+      "hit_at_1": true,
+      "hit_at_3": true,
+      "intent_ok": true,
+      "rag_mode": "lexical"
+    },
+    {
+      "suite": "independent",
+      "query": "Скільки триває перерва між таймами і чи дадуть дограти пенальті на 90+5 хвилині?",
+      "expected_intent": "rule_explanation",
+      "got_intent": "rule_explanation",
+      "expected_doc": "ifab_07_duration",
+      "top3_docs": [
+        "ifab_07_duration",
+        "ifab_14_penalty",
+        "ifab_03_players"
+      ],
+      "hit_at_1": true,
+      "hit_at_3": true,
+      "intent_ok": true,
+      "rag_mode": "lexical"
+    },
+    {
+      "suite": "independent",
+      "query": "Чи зарахують гол, якщо вдарити по воротах одразу з розіграшу в центрі поля?",
+      "expected_intent": "rule_explanation",
+      "got_intent": "rule_explanation",
+      "expected_doc": "ifab_08_start_restart",
+      "top3_docs": [
+        "ifab_08_start_restart",
+        "ifab_16_goal_kick",
+        "ifab_12_fouls_cards"
+      ],
+      "hit_at_1": true,
+      "hit_at_3": true,
+      "intent_ok": true,
+      "rag_mode": "lexical"
+    },
+    {
+      "suite": "independent",
+      "query": "Якщо м'яч лише наполовину зайшов за лінію воріт — гол зарахують?",
+      "expected_intent": "rule_explanation",
+      "got_intent": "rule_explanation",
+      "expected_doc": "ifab_10_outcome",
+      "top3_docs": [
+        "ifab_10_outcome",
+        "ifab_09_ball_in_out",
+        "ifab_15_throw_in"
+      ],
+      "hit_at_1": true,
+      "hit_at_3": true,
+      "intent_ok": true,
+      "rag_mode": "lexical"
+    },
+    {
+      "suite": "independent",
+      "query": "Чи буде поза грою, якщо партнер віддав передачу на нападника прямо з вкидання з-за бокової?",
+      "expected_intent": "rule_explanation",
+      "got_intent": "rule_explanation",
+      "expected_doc": "ifab_11_offside",
+      "top3_docs": [
+        "ifab_11_offside",
+        "ifab_15_throw_in",
+        "ifab_09_ball_in_out"
+      ],
+      "hit_at_1": true,
+      "hit_at_3": true,
+      "intent_ok": true,
+      "rag_mode": "lexical"
+    },
+    {
+      "suite": "independent",
+      "query": "Якщо м'яч влучив у верхню частину плеча захисника у штрафному, це пенальті?",
+      "expected_intent": "rule_explanation",
+      "got_intent": "rule_explanation",
+      "expected_doc": "ifab_12_handball",
+      "top3_docs": [
+        "ifab_12_handball",
+        "ifab_14_penalty",
+        "ifab_10_outcome"
+      ],
+      "hit_at_1": true,
+      "hit_at_3": true,
+      "intent_ok": true,
+      "rag_mode": "lexical"
+    },
+    {
+      "suite": "independent",
+      "query": "Яку картку покажуть захиснику, якщо він схопив форварда руками при виході сам на сам у штрафному?",
+      "expected_intent": "rule_explanation",
+      "got_intent": "rule_explanation",
+      "expected_doc": "ifab_12_fouls_cards",
+      "top3_docs": [
+        "ifab_12_fouls_cards",
+        "ifab_14_penalty",
+        "ifab_12_handball"
+      ],
+      "hit_at_1": true,
+      "hit_at_3": true,
+      "intent_ok": true,
+      "rag_mode": "lexical"
+    },
+    {
+      "suite": "independent",
+      "query": "На яку відстань повинні відійти нападники від стінки з трьох захисників при штрафному?",
+      "expected_intent": "rule_explanation",
+      "got_intent": "rule_explanation",
+      "expected_doc": "ifab_13_free_kicks",
+      "top3_docs": [
+        "ifab_13_free_kicks",
+        "ifab_16_goal_kick",
+        "tactics_striker_pressing"
+      ],
+      "hit_at_1": true,
+      "hit_at_3": true,
+      "intent_ok": true,
+      "rag_mode": "lexical"
+    },
+    {
+      "suite": "independent",
+      "query": "Де повинні стояти ноги голкіпера у момент пробиття одинадцятиметрового удару?",
+      "expected_intent": "rule_explanation",
+      "got_intent": "rule_explanation",
+      "expected_doc": "ifab_14_penalty",
+      "top3_docs": [
+        "ifab_15_throw_in",
+        "ifab_16_goal_kick",
+        "ifab_11_offside"
+      ],
+      "hit_at_1": false,
+      "hit_at_3": false,
+      "intent_ok": true,
+      "rag_mode": "lexical"
+    },
+    {
+      "suite": "independent",
+      "query": "Як правильно кидати м'яч із-за бокової, щоб арбітр не зафіксував порушення?",
+      "expected_intent": "rule_explanation",
+      "got_intent": "rule_explanation",
+      "expected_doc": "ifab_15_throw_in",
+      "top3_docs": [
+        "ifab_15_throw_in",
+        "ifab_07_duration",
+        "ifab_06_other_officials"
+      ],
+      "hit_at_1": true,
+      "hit_at_3": true,
+      "intent_ok": true,
+      "rag_mode": "lexical"
+    },
+    {
+      "suite": "independent",
+      "query": "Чи можна забити прямий гол у чужі ворота одним ударом від власних воріт?",
+      "expected_intent": "rule_explanation",
+      "got_intent": "rule_explanation",
+      "expected_doc": "ifab_16_goal_kick",
+      "top3_docs": [
+        "ifab_16_goal_kick",
+        "ifab_13_free_kicks",
+        "ifab_17_corner_kick"
+      ],
+      "hit_at_1": true,
+      "hit_at_3": true,
+      "intent_ok": true,
+      "rag_mode": "lexical"
+    },
+    {
+      "suite": "independent",
+      "query": "Чи дозволено прибрати прапорець у кутку поля перед подачею з кутового?",
+      "expected_intent": "rule_explanation",
+      "got_intent": "rule_explanation",
+      "expected_doc": "ifab_17_corner_kick",
+      "top3_docs": [
+        "ifab_17_corner_kick",
+        "ifab_06_other_officials",
+        "ifab_09_ball_in_out"
+      ],
+      "hit_at_1": true,
+      "hit_at_3": true,
+      "intent_ok": true,
+      "rag_mode": "lexical"
+    },
+    {
+      "suite": "independent",
+      "query": "Хочу за 15 хвилин біля будинку відпрацювати пас і прийом слабшою ногою об стінку",
+      "expected_intent": "training",
+      "got_intent": "training",
+      "expected_doc": "train_wall_first_touch",
+      "top3_docs": [
+        "train_wall_first_touch",
+        "train_free_kick_technique",
+        "train_endurance_agility"
+      ],
+      "hit_at_1": true,
+      "hit_at_3": true,
+      "intent_ok": true,
+      "rag_mode": "lexical"
+    },
+    {
+      "suite": "independent",
+      "query": "Дай вправи на 20 хвилин на швидку зміну напрямку і обведення фішок на малому клаптику",
+      "expected_intent": "training",
+      "got_intent": "training",
+      "expected_doc": "train_dribbling_tight_space",
+      "top3_docs": [
+        "train_endurance_agility",
+        "train_dribbling_tight_space",
+        "train_free_kick_technique"
+      ],
+      "hit_at_1": false,
+      "hit_at_3": true,
+      "intent_ok": true,
+      "rag_mode": "lexical"
+    },
+    {
+      "suite": "independent",
+      "query": "Як натренувати потужний удар низом у дальній кут, щоб м'яч не летів вище воріт?",
+      "expected_intent": "training",
+      "got_intent": "training",
+      "expected_doc": "train_shooting_finishing",
+      "top3_docs": [
+        "train_shooting_finishing",
+        "train_free_kick_technique",
+        "train_endurance_agility"
+      ],
+      "hit_at_1": true,
+      "hit_at_3": true,
+      "intent_ok": true,
+      "rag_mode": "lexical"
+    },
+    {
+      "suite": "independent",
+      "query": "Як нападнику правильно відкриватися за спини захисникам на межі офсайду?",
+      "expected_intent": "chat",
+      "got_intent": "chat",
+      "expected_doc": "tactics_striker_pressing",
+      "top3_docs": [
+        "tactics_striker_pressing",
+        "tactics_center_back",
+        "tactics_midfielder_scanning"
+      ],
+      "hit_at_1": true,
+      "hit_at_3": true,
+      "intent_ok": true,
+      "rag_mode": "lexical"
+    },
+    {
+      "suite": "independent",
+      "query": "Перед важливим півфіналом трусяться коліна — підбадьор мене як Карло Анчелотті",
+      "expected_intent": "motivation",
+      "got_intent": "motivation",
+      "expected_doc": "motivation_coaches",
+      "top3_docs": [
+        "motivation_coaches"
+      ],
+      "hit_at_1": true,
+      "hit_at_3": true,
+      "intent_ok": true,
+      "rag_mode": "lexical"
+    },
+    {
+      "suite": "holdout",
+      "query": "Хто має право стояти у воротах, якщо воротаря вилучили, а замін вже немає?",
+      "expected_intent": "rule_explanation",
+      "got_intent": "rule_explanation",
+      "expected_doc": "ifab_03_players",
+      "top3_docs": [
+        "ifab_16_goal_kick",
+        "ifab_11_offside",
+        "ifab_12_backpass"
+      ],
+      "hit_at_1": false,
+      "hit_at_3": false,
+      "intent_ok": true,
+      "rag_mode": "lexical"
+    },
+    {
+      "suite": "holdout",
+      "query": "Чи зарахують автогол, якщо гравець випадково кинув аут у власні ворота?",
+      "expected_intent": "rule_explanation",
+      "got_intent": "rule_explanation",
+      "expected_doc": "ifab_15_throw_in",
+      "top3_docs": [
+        "ifab_15_throw_in",
+        "ifab_12_handball",
+        "ifab_12_backpass"
+      ],
+      "hit_at_1": true,
+      "hit_at_3": true,
+      "intent_ok": true,
+      "rag_mode": "lexical"
+    },
+    {
+      "suite": "holdout",
+      "query": "Чи можна зняти футболку після забитого гола?",
+      "expected_intent": "rule_explanation",
+      "got_intent": "rule_explanation",
+      "expected_doc": "ifab_12_fouls_cards",
+      "top3_docs": [
+        "ifab_12_fouls_cards",
+        "ifab_04_equipment",
+        "ifab_05_referee"
+      ],
+      "hit_at_1": true,
+      "hit_at_3": true,
+      "intent_ok": true,
+      "rag_mode": "lexical"
+    },
+    {
+      "suite": "holdout",
+      "query": "Скільки секунд воротар може тримати м'яч у руках?",
+      "expected_intent": "rule_explanation",
+      "got_intent": "rule_explanation",
+      "expected_doc": "ifab_12_backpass",
+      "top3_docs": [
+        "ifab_12_backpass",
+        "ifab_03_players",
+        "ifab_14_penalty"
+      ],
+      "hit_at_1": true,
+      "hit_at_3": true,
+      "intent_ok": true,
+      "rag_mode": "lexical"
+    },
+    {
+      "suite": "holdout",
+      "query": "Чи можна пробити пенальті п'ятою або пасом вперед партнеру?",
+      "expected_intent": "rule_explanation",
+      "got_intent": "rule_explanation",
+      "expected_doc": "ifab_14_penalty",
+      "top3_docs": [
+        "ifab_14_penalty",
+        "ifab_10_outcome",
+        "ifab_07_duration"
+      ],
+      "hit_at_1": true,
+      "hit_at_3": true,
+      "intent_ok": true,
+      "rag_mode": "lexical"
+    },
+    {
+      "suite": "holdout",
+      "query": "Скільки важить стандартний футбольний м'яч 5-го розміру?",
+      "expected_intent": "rule_explanation",
+      "got_intent": "rule_explanation",
+      "expected_doc": "ifab_02_ball",
+      "top3_docs": [
+        "ifab_03_players",
+        "ifab_01_field",
+        "ifab_02_ball"
+      ],
+      "hit_at_1": false,
+      "hit_at_3": true,
+      "intent_ok": true,
+      "rag_mode": "lexical"
+    },
+    {
+      "suite": "holdout",
+      "query": "Якої ширини й висоти футбольні ворота?",
+      "expected_intent": "rule_explanation",
+      "got_intent": "rule_explanation",
+      "expected_doc": "ifab_01_field",
+      "top3_docs": [
+        "ifab_01_field",
+        "train_shooting_finishing"
+      ],
+      "hit_at_1": true,
+      "hit_at_3": true,
+      "intent_ok": true,
+      "rag_mode": "lexical"
+    },
+    {
+      "suite": "holdout",
+      "query": "Чи обов'язково надягати щитки під гетри?",
+      "expected_intent": "rule_explanation",
+      "got_intent": "rule_explanation",
+      "expected_doc": "ifab_04_equipment",
+      "top3_docs": [
+        "ifab_04_equipment"
+      ],
+      "hit_at_1": true,
+      "hit_at_3": true,
+      "intent_ok": true,
+      "rag_mode": "lexical"
+    },
+    {
+      "suite": "holdout",
+      "query": "Хто фіксує положення поза грою на бровці прапорцем?",
+      "expected_intent": "rule_explanation",
+      "got_intent": "rule_explanation",
+      "expected_doc": "ifab_06_other_officials",
+      "top3_docs": [
+        "ifab_11_offside",
+        "ifab_06_other_officials",
+        "ifab_09_ball_in_out"
+      ],
+      "hit_at_1": false,
+      "hit_at_3": true,
+      "intent_ok": true,
+      "rag_mode": "lexical"
+    },
+    {
+      "suite": "holdout",
+      "query": "Скільки хвилин триває один тайм і чи додають час за зупинки?",
+      "expected_intent": "rule_explanation",
+      "got_intent": "rule_explanation",
+      "expected_doc": "ifab_07_duration",
+      "top3_docs": [
+        "ifab_07_duration",
+        "ifab_03_players",
+        "ifab_09_ball_in_out"
+      ],
+      "hit_at_1": true,
+      "hit_at_3": true,
+      "intent_ok": true,
+      "rag_mode": "lexical"
+    },
+    {
+      "suite": "holdout",
+      "query": "Як визначають переможця, якщо нічия після додаткового часу?",
+      "expected_intent": "rule_explanation",
+      "got_intent": "rule_explanation",
+      "expected_doc": "ifab_10_outcome",
+      "top3_docs": [
+        "ifab_02_ball",
+        "ifab_07_duration",
+        "ifab_12_fouls_cards"
+      ],
+      "hit_at_1": false,
+      "hit_at_3": false,
+      "intent_ok": true,
+      "rag_mode": "lexical"
+    },
+    {
+      "suite": "holdout",
+      "query": "М'яч торкнувся штанги і залишився на полі — гра триває?",
+      "expected_intent": "rule_explanation",
+      "got_intent": "rule_explanation",
+      "expected_doc": "ifab_09_ball_in_out",
+      "top3_docs": [
+        "ifab_09_ball_in_out",
+        "ifab_11_offside",
+        "ifab_14_penalty"
+      ],
+      "hit_at_1": true,
+      "hit_at_3": true,
+      "intent_ok": true,
+      "rag_mode": "lexical"
+    },
+    {
+      "suite": "holdout",
+      "query": "З якої точки починають гру після пропущеного м'яча?",
+      "expected_intent": "rule_explanation",
+      "got_intent": "rule_explanation",
+      "expected_doc": "ifab_08_start_restart",
+      "top3_docs": [
+        "ifab_16_goal_kick",
+        "ifab_15_throw_in",
+        "ifab_02_ball"
+      ],
+      "hit_at_1": false,
+      "hit_at_3": false,
+      "intent_ok": true,
+      "rag_mode": "lexical"
+    },
+    {
+      "suite": "holdout",
+      "query": "Чи є різниця між прямим і вільним штрафним?",
+      "expected_intent": "rule_explanation",
+      "got_intent": "rule_explanation",
+      "expected_doc": "ifab_13_free_kicks",
+      "top3_docs": [
+        "ifab_13_free_kicks",
+        "ifab_12_backpass",
+        "ifab_01_field"
+      ],
+      "hit_at_1": true,
+      "hit_at_3": true,
+      "intent_ok": true,
+      "rag_mode": "lexical"
+    },
+    {
+      "suite": "holdout",
+      "query": "Чи можна забити сухий лист із кута поля без дотику інших?",
+      "expected_intent": "rule_explanation",
+      "got_intent": "rule_explanation",
+      "expected_doc": "ifab_17_corner_kick",
+      "top3_docs": [
+        "ifab_17_corner_kick",
+        "ifab_09_ball_in_out",
+        "ifab_06_other_officials"
+      ],
+      "hit_at_1": true,
+      "hit_at_3": true,
+      "intent_ok": true,
+      "rag_mode": "lexical"
+    },
+    {
+      "suite": "holdout",
+      "query": "Суперник зайшов у штрафний до того, як воротар вибив від воріт — що буде?",
+      "expected_intent": "rule_explanation",
+      "got_intent": "rule_explanation",
+      "expected_doc": "ifab_16_goal_kick",
+      "top3_docs": [
+        "ifab_16_goal_kick",
+        "ifab_01_field",
+        "ifab_13_free_kicks"
+      ],
+      "hit_at_1": true,
+      "hit_at_3": true,
+      "intent_ok": true,
+      "rag_mode": "lexical"
+    },
+    {
+      "suite": "holdout",
+      "query": "Гравець у офсайді не торкався м'яча, але закрив огляд воротарю — це фол?",
+      "expected_intent": "rule_explanation",
+      "got_intent": "rule_explanation",
+      "expected_doc": "ifab_11_offside",
+      "top3_docs": [
+        "ifab_11_offside",
+        "ifab_12_backpass",
+        "ifab_14_penalty"
+      ],
+      "hit_at_1": true,
+      "hit_at_3": true,
+      "intent_ok": true,
+      "rag_mode": "lexical"
+    },
+    {
+      "suite": "holdout",
+      "query": "Склади план вправ на 30 хвилин на витривалість",
+      "expected_intent": "training",
+      "got_intent": "training",
+      "expected_doc": "train_endurance_agility",
+      "top3_docs": [
+        "train_endurance_agility",
+        "train_dribbling_tight_space",
+        "ifab_07_duration"
+      ],
+      "hit_at_1": true,
+      "hit_at_3": true,
+      "intent_ok": true,
+      "rag_mode": "lexical"
+    },
+    {
+      "suite": "holdout",
+      "query": "Що робити вінгеру, коли команда втратила м'яч в атаці?",
+      "expected_intent": "chat",
+      "got_intent": "chat",
+      "expected_doc": "tactics_striker_pressing",
+      "top3_docs": [
+        "tactics_striker_pressing",
+        "tactics_midfielder_scanning",
+        "tactics_center_back"
+      ],
+      "hit_at_1": true,
+      "hit_at_3": true,
+      "intent_ok": true,
+      "rag_mode": "lexical"
+    },
+    {
+      "suite": "holdout",
+      "query": "Дай мені заряд бойового духу перед дербі",
+      "expected_intent": "motivation",
+      "got_intent": "motivation",
+      "expected_doc": "motivation_coaches",
+      "top3_docs": [
+        "motivation_coaches"
+      ],
+      "hit_at_1": true,
+      "hit_at_3": true,
+      "intent_ok": true,
+      "rag_mode": "lexical"
+    }
+  ]
+}

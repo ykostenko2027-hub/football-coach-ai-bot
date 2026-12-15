@@ -47,7 +47,7 @@ def analyze_log_file(log_path: str) -> dict[str, Any]:
             durations[stage].append(dur)
         if ev.get("error_kind"):
             errors[str(ev["error_kind"])] += 1
-        if ev.get("event") == "provider_call_success" and int(ev.get("attempt", 1)) > 1:
+        if ev.get("event") in ("provider_call_success", "embed_call_success") and int(ev.get("attempt", 1)) > 1:
             rescued += 1
         if ev.get("event") == "cache_hit" or ev.get("cached") is True and ev.get("event") == "handle_ask_complete":
             if ev.get("event") == "cache_hit":

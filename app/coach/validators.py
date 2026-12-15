@@ -1,4 +1,3 @@
-import re
 from app.models import (
     CoachStructuredOutput,
     DrillItem,
@@ -6,26 +5,12 @@ from app.models import (
     WarmupCooldownBlock,
     WorkoutPlan,
 )
-from app.text_utils import clamp_workout_minutes, extract_minutes
-
-IFAB_LAW_RE = re.compile(
-    r"(?<!\w)(?:правил(?:о|а|у|і|ом|ами|ах)?|law|laws|rule|rules)\s*(?:№\s*)?(\d{1,3})(?:\s*[-–—]\s*(\d{1,3}))?",
-    re.IGNORECASE,
+from app.text_utils import (
+    IFAB_LAW_RE,
+    clamp_workout_minutes,
+    extract_ifab_law_numbers,
+    extract_minutes,
 )
-
-
-def extract_ifab_law_numbers(text: str) -> list[int]:
-    found: list[int] = []
-    for match in IFAB_LAW_RE.finditer(text):
-        start = int(match.group(1))
-        end = int(match.group(2)) if match.group(2) else start
-        if end >= start and end - start <= 20:
-            found.extend(range(start, end + 1))
-        else:
-            found.append(start)
-            if match.group(2):
-                found.append(end)
-    return found
 
 
 def is_rule_grounded_in_kb(
@@ -74,6 +59,14 @@ def validate_output(
             raise ValueError(
                 f"warmup ({plan.warmup.duration_minutes}) + drills ({drills_sum}) + "
                 f"cooldown ({plan.cooldown.duration_minutes}) = {actual_total}, expected {expected_total}"
+            )
+        if expected_total >= 10 and len(plan.drills) < 2:
+            raise ValueError(
+                f"workout_plan for {expected_total} min must include at least 2 distinct drills, got {len(plan.drills)}"
+            )
+        if expected_total <= 6 and len(plan.drills) > 1:
+            raise ValueError(
+                f"workout_plan for {expected_total} min must include exactly 1 drill, got {len(plan.drills)}"
             )
         for i, d in enumerate(plan.drills):
             d.order = i + 1
@@ -125,6 +118,35 @@ def build_degraded_output(user_text: str) -> CoachStructuredOutput:
     w = 1 if mins <= 6 else 2
     c = 1 if mins <= 6 else 2
     work = max(2, mins - w - c)
+    if mins >= 10 and work >= 4:
+        d1 = work // 2
+        d2 = work - d1
+        drills = [
+            DrillItem(
+                order=1,
+                name="Контроль м'яча та передачі внутрішньою стороною стопи",
+                duration_minutes=d1,
+                reps_or_intensity="Помірний темп",
+                technique_tip="Працюй обома ногами, м'яко гаси відскок м'яча.",
+            ),
+            DrillItem(
+                order=2,
+                name="Ведення м'яча зі зміною напрямку та темпу",
+                duration_minutes=d2,
+                reps_or_intensity="Серії по 60 с",
+                technique_tip="Тримай м'яч близько до стопи й підіймай погляд перед розворотом.",
+            ),
+        ]
+    else:
+        drills = [
+            DrillItem(
+                order=1,
+                name="Контроль м'яча та передачі обома ногами",
+                duration_minutes=work,
+                reps_or_intensity="Помірний темп",
+                technique_tip="Працюй внутрішньою стороною стопи, контролюй відскок.",
+            )
+        ]
     return CoachStructuredOutput(
         mode="training",
         workout_plan=WorkoutPlan(
@@ -137,15 +159,7 @@ def build_degraded_output(user_text: str) -> CoachStructuredOutput:
                 duration_minutes=w,
                 description="Оберти стопами, колінами та легкий біг на місці.",
             ),
-            drills=[
-                DrillItem(
-                    order=1,
-                    name="Контроль м'яча та передачі обома ногами",
-                    duration_minutes=work,
-                    reps_or_intensity="Помірний темп",
-                    technique_tip="Працюй внутрішньою стороною стопи, контролюй відскок.",
-                )
-            ],
+            drills=drills,
             cooldown=WarmupCooldownBlock(
                 name="Дихання та розтяжка",
                 duration_minutes=c,

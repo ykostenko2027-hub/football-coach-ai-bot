@@ -8,7 +8,7 @@ import sqlite3
 from typing import Any
 from app.embeddings import cosine_similarity
 from app.models import KnowledgeHit
-from app.rag.intents import detect_intent
+from app.rag.intents import detect_intent, detect_intent_with_confidence
 from app.rag.text import char_ngrams, tokenize
 
 SEED_FILE = Path(__file__).resolve().parent.parent / "kb_seed.json"
@@ -300,7 +300,7 @@ class FootballKnowledgeBase:
         min_score: float = 0.16,
         request_id: str = "search",
     ) -> tuple[str, list[KnowledgeHit], SearchMeta]:
-        intent = detect_intent(query)
+        intent, intent_explicit = detect_intent_with_confidence(query)
         q_tokens = tokenize(query)
         q_ngrams = char_ngrams(query)
         bm25_norm = self._bm25_scores(q_tokens)
@@ -315,7 +315,8 @@ class FootballKnowledgeBase:
                 raw = 0.40 * lex + 0.20 * cos + 0.40 * sem_norm[idx]
             else:
                 raw = 0.62 * lex + 0.38 * cos
-            if raw > 0.06 and doc["category"] == intent:
+            # Apply category boost only when regex intent matched explicitly (never boost default fallback).
+            if intent_explicit and raw > 0.06 and doc["category"] == intent:
                 raw = min(1.0, raw + 0.16)
             if raw >= min_score:
                 scored.append((round(raw, 3), doc))
@@ -333,6 +334,28 @@ class FootballKnowledgeBase:
             )
             for sc, doc in scored[:top_k]
         ]
+
+        # When regex did not match any explicit intent, let a confident RAG top hit refine intent
+        # instead of defaulting blindly to 'chat'.
+        if not intent_explicit and hits and hits[0].score >= 0.35:
+            intent = hits[0].category
+
+        # Ensure motivation queries always have the coach-quotes anchor document even without a named coach.
+        if intent == "motivation" and not hits:
+            mot_doc = next((d for d in self.docs if d["category"] == "motivation"), None)
+            if mot_doc is not None:
+                hits = [
+                    KnowledgeHit(
+                        doc_id=mot_doc["doc_id"],
+                        category=mot_doc["category"],
+                        title=mot_doc["title"],
+                        snippet=mot_doc["content"],
+                        analogy=mot_doc.get("analogy", ""),
+                        score=0.25,
+                        law_number=mot_doc.get("law_number"),
+                    )
+                ]
+
         return intent, hits, meta
 
     def search(

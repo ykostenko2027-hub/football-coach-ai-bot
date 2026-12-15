@@ -62,7 +62,10 @@ class SQLiteStorage(BaseStorage):
                     edited_json TEXT,
                     confirmed INTEGER NOT NULL DEFAULT 0,
                     error_kind TEXT,
-                    created_at TEXT NOT NULL
+                    created_at TEXT NOT NULL,
+                    detected_intent TEXT,
+                    sources_json TEXT,
+                    rag_degraded INTEGER NOT NULL DEFAULT 0
                 )
                 """
             )
@@ -71,6 +74,9 @@ class SQLiteStorage(BaseStorage):
                 "cached INTEGER NOT NULL DEFAULT 0",
                 "edited_json TEXT",
                 "confirmed INTEGER NOT NULL DEFAULT 0",
+                "detected_intent TEXT",
+                "sources_json TEXT",
+                "rag_degraded INTEGER NOT NULL DEFAULT 0",
             ):
                 try:
                     conn.execute(f"ALTER TABLE coach_requests ADD COLUMN {col_def}")
@@ -96,6 +102,9 @@ class SQLiteStorage(BaseStorage):
             confirmed=bool(row[10]),
             error_kind=row[11],
             created_at=row[12],
+            detected_intent=row[13] if len(row) > 13 else None,
+            sources_json=row[14] if len(row) > 14 else None,
+            rag_degraded=bool(row[15]) if len(row) > 15 else False,
         )
 
     def save_record(self, record: RequestRecord) -> None:
@@ -105,8 +114,9 @@ class SQLiteStorage(BaseStorage):
                 """
                 INSERT OR REPLACE INTO coach_requests (
                     request_id, user_text, status, provider, provider_kind, model,
-                    latency_ms, cached, result_json, edited_json, confirmed, error_kind, created_at
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    latency_ms, cached, result_json, edited_json, confirmed, error_kind,
+                    created_at, detected_intent, sources_json, rag_degraded
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """,
                 (
                     record.request_id,
@@ -122,6 +132,9 @@ class SQLiteStorage(BaseStorage):
                     int(record.confirmed),
                     record.error_kind,
                     record.created_at,
+                    record.detected_intent,
+                    record.sources_json,
+                    int(record.rag_degraded),
                 ),
             )
             conn.commit()
@@ -135,7 +148,8 @@ class SQLiteStorage(BaseStorage):
             row = conn.execute(
                 """
                 SELECT request_id, user_text, status, provider, provider_kind, model,
-                       latency_ms, cached, result_json, edited_json, confirmed, error_kind, created_at
+                       latency_ms, cached, result_json, edited_json, confirmed, error_kind,
+                       created_at, detected_intent, sources_json, rag_degraded
                 FROM coach_requests WHERE request_id = ?
                 """,
                 (request_id,),
@@ -151,7 +165,8 @@ class SQLiteStorage(BaseStorage):
             rows = conn.execute(
                 """
                 SELECT request_id, user_text, status, provider, provider_kind, model,
-                       latency_ms, cached, result_json, edited_json, confirmed, error_kind, created_at
+                       latency_ms, cached, result_json, edited_json, confirmed, error_kind,
+                       created_at, detected_intent, sources_json, rag_degraded
                 FROM coach_requests ORDER BY created_at DESC LIMIT ?
                 """,
                 (limit,),

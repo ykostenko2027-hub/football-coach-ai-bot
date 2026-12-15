@@ -125,11 +125,21 @@ def test_hybrid_vector_search_and_offline_fallback(tmp_path: Path) -> None:
 
 
 def test_rag_benchmark_recall_above_90_percent(tmp_path: Path) -> None:
-    report = evaluate_rag(db_path=str(tmp_path / "bench.db"))
-    assert report["total_cases"] >= 20
-    assert report["recall_at_1"] >= 0.95
-    assert report["recall_at_3"] >= 0.95
-    assert report["intent_accuracy"] >= 0.95
+    core = evaluate_rag(db_path=str(tmp_path / "bench_core.db"), suite="core")
+    assert core["total_cases"] >= 20
+    assert core["recall_at_1"] >= 0.95
+    assert core["recall_at_3"] >= 0.95
+    assert core["intent_accuracy"] >= 0.95
+
+    indep = evaluate_rag(db_path=str(tmp_path / "bench_indep.db"), suite="independent")
+    assert indep["total_cases"] >= 20
+    assert indep["recall_at_1"] >= 0.75
+    assert indep["recall_at_3"] >= 0.85
+
+    holdout = evaluate_rag(db_path=str(tmp_path / "bench_holdout.db"), suite="holdout")
+    assert holdout["total_cases"] == 20
+    assert holdout["recall_at_3"] >= 0.80
+    assert holdout["intent_accuracy"] >= 0.90
 
 
 def test_grounded_rules_and_tactics_in_chat(tmp_path: Path) -> None:
@@ -252,3 +262,61 @@ def test_embeddings_via_gateway_budget_and_visible_degradation(tmp_path: Path) -
         if e["event"] == "embeddings_degraded" and e["level"] == "WARNING" and e.get("rag_status") == "lexical_degraded"
     ]
     assert len(warnings) >= 2
+
+    # 4. Isolated embed_breaker: repeated embedding failures open embed_breaker without tripping main chat breaker
+    cfg_iso = _cfg(tmp_path / "gw_iso", breaker_threshold=2, max_retries=1)
+    tel_iso = TelemetryLogger(cfg_iso.log_file)
+    gw_iso = LLMGateway(cfg_iso, tel_iso)
+
+    def _fail_embed(_req):
+        raise AppError("provider_unavailable", "Embeddings down", True, 503)
+
+    gw_iso.provider.embed = _fail_embed
+    emb_iso = GatewayEmbeddingClient(gateway=gw_iso, model=cfg_iso.embedding_model)
+    assert emb_iso.embed_query_with_status("запит 1").error_kind == "provider_unavailable"
+    assert emb_iso.embed_query_with_status("запит 2").error_kind == "provider_unavailable"
+    assert gw_iso.embed_breaker.state == "open"
+    assert gw_iso.breaker.state == "closed"
+    assert emb_iso.embed_query_with_status("запит 3").error_kind == "breaker_open"
+
+
+def test_cache_hit_skips_embeddings_and_confirm_preserves_degradation_checks(tmp_path: Path) -> None:
+    from app.embeddings import EmbeddingOutcome
+
+    cfg = _cfg(tmp_path / "cache_emb", cache_ttl_s=300)
+    app = create_app(settings=cfg)
+    embed_calls = 0
+
+    class CountingFailingEmbedder:
+        def embed_texts(self, texts, request_id="b"):
+            return None
+
+        def embed_query_with_status(self, text, request_id="q"):
+            nonlocal embed_calls
+            embed_calls += 1
+            return EmbeddingOutcome(vector=None, error_kind="timeout")
+
+    app.state.service.orchestrator.kb.embedder = CountingFailingEmbedder()
+    client = TestClient(app)
+
+    r1 = client.post("/api/coach/ask", json={"user_text": "Поясни правило офсайду простими словами"})
+    assert r1.status_code == 200
+    d1 = r1.json()
+    assert "rag_lexical_degraded" in d1["checks"]
+    assert embed_calls == 1
+
+    # Second identical request hits TTL cache BEFORE RAG, so embedder must not be called again
+    r2 = client.post("/api/coach/ask", json={"user_text": "Поясни правило офсайду простими словами"})
+    assert r2.status_code == 200
+    d2 = r2.json()
+    assert d2["cached"] is True
+    assert "rag_lexical_degraded" in d2["checks"]
+    assert embed_calls == 1
+
+    # Confirming the response must preserve sources and degradation flags
+    rc = client.post(f"/api/coach/{d1['request_id']}/confirm")
+    assert rc.status_code == 200
+    dc = rc.json()
+    assert dc["confirmed"] is True
+    assert "rag_lexical_degraded" in dc["checks"]
+    assert len(dc["sources"]) >= 1
