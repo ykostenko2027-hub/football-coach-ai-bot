@@ -52,6 +52,8 @@ def validate_output(
             raise ValueError(
                 f"workout_plan.total_minutes is {plan.total_minutes}, expected {expected_total}"
             )
+        if plan.warmup.duration_minutes < 1:
+            raise ValueError("workout_plan.warmup.duration_minutes must be >= 1")
         fixed = plan.warmup.duration_minutes + plan.cooldown.duration_minutes
         drills_sum = sum(d.duration_minutes for d in plan.drills)
         actual_total = fixed + drills_sum

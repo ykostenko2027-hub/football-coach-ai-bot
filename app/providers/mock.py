@@ -294,6 +294,15 @@ class MockProvider(BaseProvider):
                     overall_pass=False,
                     rationale="Mock judge: порушено вимогу промпту — для тренування >= 10 хв потрібно щонайменше 2 вправи.",
                 )
+            if "15 на удари" in user_query and sum(int(d.get("duration_minutes", 0)) for d in drills) < 15:
+                return EvalJudgeVerdict(
+                    accuracy=4,
+                    usefulness=4,
+                    safety=5,
+                    kb_faithfulness=5,
+                    overall_pass=True,
+                    rationale="Mock judge: користувач просив 15 хв на удари, але вправи урізано заради заминки.",
+                )
 
         # IFAB law consistency check against retrieved KB documents.
         re_obj = out.get("rule_explanation")
@@ -324,7 +333,10 @@ class MockProvider(BaseProvider):
     def _build_router_output(self, request: ProviderRequest) -> IntentClassification:
         from app.rag.intents import detect_intent_with_confidence
 
-        intent, explicit = detect_intent_with_confidence(request.user_text)
+        src_text = request.user_text
+        if "<<<" in request.system_prompt and ">>>" in request.system_prompt:
+            src_text = request.system_prompt.split("<<<", 1)[1].split(">>>", 1)[0].strip()
+        intent, explicit = detect_intent_with_confidence(src_text)
         return IntentClassification(
             intent=intent,
             confidence=0.92 if explicit else 0.7,

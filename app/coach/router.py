@@ -61,7 +61,7 @@ class IntentRouter:
         req = ProviderRequest(
             request_id=request_id,
             system_prompt=prompt,
-            user_text=user_text,
+            user_text="Класифікуй намір наведеного вище тексту користувача за JSON-схемою.",
             model=self.settings.llm_model,
             timeout_s=min(6.0, self.settings.llm_timeout_s),
             connect_timeout_s=self.settings.connect_timeout_s,

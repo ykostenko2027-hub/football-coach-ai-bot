@@ -115,8 +115,8 @@ def test_eval_run_saves_full_outputs_and_judge_evaluates_via_gateway(tmp_path: P
     assert report["passed_count"] == len(cases)
     assert report["avg_scores"]["accuracy"] == 5.0
     assert report["avg_scores"]["kb_faithfulness"] == 5.0
-    assert report["calibration"]["total"] == 3
-    assert report["calibration"]["caught_defects"] == 3
+    assert report["calibration"]["total"] == 4
+    assert report["calibration"]["caught_defects"] == 4
     assert report["calibration"]["calibration_pass_rate"] == 1.0
 
     # Strict IFAB law check must NOT confuse Law 4 with Law 14

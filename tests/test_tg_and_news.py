@@ -5,7 +5,7 @@ from app.main import create_app
 from app.models import CoachResponse, CoachStructuredOutput
 from app.news import NewsService, load_news_prompt, parse_rss_xml, render_news_prompt
 from app.settings import Settings
-from app.tg_bot import (
+from app.bot import (
     BTN_CHAT,
     BTN_FILTERS,
     BTN_NEWS,

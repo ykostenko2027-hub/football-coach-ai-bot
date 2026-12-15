@@ -2,7 +2,7 @@ import argparse
 import json
 from app.embeddings import GatewayEmbeddingClient
 from app.gateway import LLMGateway
-from app.knowledge import FootballKnowledgeBase
+from app.rag import FootballKnowledgeBase
 from app.settings import load_settings
 from app.telemetry import TelemetryLogger
 

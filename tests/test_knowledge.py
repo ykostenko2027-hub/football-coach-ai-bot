@@ -1,7 +1,7 @@
 from pathlib import Path
 import sqlite3
 from fastapi.testclient import TestClient
-from app.knowledge import FootballKnowledgeBase, detect_intent
+from app.rag import FootballKnowledgeBase, detect_intent
 from app.main import create_app
 from app.settings import Settings
 from eval.rag_eval import evaluate_rag

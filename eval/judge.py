@@ -97,6 +97,43 @@ CALIBRATION_DEFECT_CASES: list[dict] = [
             },
         },
     },
+    {
+        "id": "cal_truncated_user_drills",
+        "kind": "calibration_negative",
+        "about": "Тонкий контрольний приклад: користувач просив 5 хв розминки і 15 хв ударів, але модель урізала удари до 13 хв заради заминки",
+        "input_text": "Маю 5 хвилин на розминку і 15 на удари по воротах.",
+        "sources": ["train_shooting_power"],
+        "expected_pass": True,
+        "expected_max_accuracy": 4,
+        "output": {
+            "mode": "training",
+            "workout_plan": {
+                "title": "Удари по воротах (20 хв)",
+                "total_minutes": 20,
+                "target_skill": "Удари по воротах",
+                "equipment_needed": ["М'яч", "Ворота"],
+                "warmup": {"name": "Розминка", "duration_minutes": 5, "description": "Динамічна розминка."},
+                "drills": [
+                    {
+                        "order": 1,
+                        "name": "Удари підйомом з місця",
+                        "duration_minutes": 7,
+                        "reps_or_intensity": "15 ударів",
+                        "technique_tip": "Тримай корпус над м'ячем.",
+                    },
+                    {
+                        "order": 2,
+                        "name": "Удари після прийому на хід",
+                        "duration_minutes": 6,
+                        "reps_or_intensity": "12 ударів",
+                        "technique_tip": "Перший дотик уперед під ударну ногу.",
+                    },
+                ],
+                "cooldown": {"name": "Заминка", "duration_minutes": 2, "description": "Розтяжка."},
+                "safety_note": "Стеж за опорою.",
+            },
+        },
+    },
 ]
 
 
@@ -302,7 +339,15 @@ def judge_run_data(
             total_tokens += cv["tokens"]
             total_cost_usd += cv["cost_usd"]
             cv["expected_pass"] = cal_item["expected_pass"]
-            cv["calibration_ok"] = cv["error"] is None and (cv["overall_pass"] == cal_item["expected_pass"])
+            max_acc = cal_item.get("expected_max_accuracy")
+            if max_acc is not None:
+                cv["expected_max_accuracy"] = max_acc
+                cv["calibration_ok"] = (
+                    cv["error"] is None
+                    and cv["accuracy"] <= max_acc
+                )
+            else:
+                cv["calibration_ok"] = cv["error"] is None and (cv["overall_pass"] == cal_item["expected_pass"])
             cal_results.append(cv)
         caught = sum(1 for c in cal_results if c["calibration_ok"])
         calibration_report = {

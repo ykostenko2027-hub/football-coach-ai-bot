@@ -39,6 +39,7 @@ class Settings(BaseModel):
     ai_enabled: bool = True
     fallback_enabled: bool = False
     trust_proxy: bool = False
+    trust_proxy_hops: int = Field(default=1, ge=1, le=5)
     telegram_bot_token: str = ""
     run_bot_with_api: bool = False
     live_facts_enabled: bool = True
@@ -90,6 +91,7 @@ def load_settings() -> Settings:
         ai_enabled=os.getenv("AI_ENABLED", "1").strip() not in ("0", "false", "no"),
         fallback_enabled=os.getenv("FALLBACK_ENABLED", "0").strip() in ("1", "true", "yes"),
         trust_proxy=os.getenv("TRUST_PROXY", "0").strip() in ("1", "true", "yes"),
+        trust_proxy_hops=int(os.getenv("TRUST_PROXY_HOPS", "1")),
         telegram_bot_token=os.getenv("TELEGRAM_BOT_TOKEN", "").strip(),
         run_bot_with_api=os.getenv("RUN_BOT_WITH_API", "0").strip() in ("1", "true", "yes"),
         live_facts_enabled=os.getenv("LIVE_FACTS_ENABLED", "1").strip() not in ("0", "false", "no"),

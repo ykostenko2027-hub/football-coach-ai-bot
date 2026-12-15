@@ -1,0 +1,10 @@
+{
+  "hash": "707cd19c4360312c",
+  "request_preview": "Маю рівно 5 хвилин перед уроком і м'яч, дай міні-руханку.",
+  "model": "gemini-3.5-flash-lite",
+  "text": "{\n  \"mode\": \"training\",\n  \"workout_plan\": {\n    \"title\": \"Експрес-розминка перед уроком\",\n    \"total_minutes\": 5,\n    \"target_skill\": \"міні-руханка з м'ячем\",\n    \"equipment_needed\": [\n      \"футбольний м'яч\"\n    ],\n    \"warmup\": {\n      \"name\": \"Динамічна розминка суглобів\",\n      \"duration_minutes\": 1,\n      \"description\": \"Обертання гомілковостопних суглобів, колін та легкі нахили без м'яча для розігріву.\"\n    },\n    \"drills\": [\n      {\n        \"order\": 1,\n        \"name\": \"Робота підошвою та легке жонглювання\",\n        \"duration_minutes\": 4,\n        \"reps_or_intensity\": \"Середній темп\",\n        \"technique_tip\": \"Тримай м'яч під контролем, працюй внутрішньою стороною стопи та підошвою, не різко.\"\n      }\n    ],\n    \"cooldown\": {\n      \"name\": \"Відновлення дихання\",\n      \"duration_minutes\": 0,\n      \"description\": \"Зроби кілька глибоких вдихів і видихів по дорозі на урок.\"\n    },\n    \"safety_note\": \"Не перенапружуйся, адже попереду навчальний урок, роби вправи у спокійному темпі.\"\n  },\n  \"rule_explanation\": null,\n  \"motivation\": null,\n  \"answer\": null,\n  \"missing_info\": null\n}",
+  "input_tokens": 888,
+  "output_tokens": 403,
+  "cost_usd": 0.00025,
+  "recorded_at": "2026-12-15T22:57:01.998241+00:00"
+}

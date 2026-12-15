@@ -263,3 +263,80 @@ def test_security_xff_spoof_idempotency_isolation_and_blocked_edit_confirm(tmp_p
     blk_id = r_blk.json()["request_id"]
     assert c2.post(f"/api/coach/{blk_id}/confirm").status_code == 422
     assert c2.patch(f"/api/coach/{blk_id}", json={"output": {"mode": "chat", "answer": "Ок"}}).status_code == 422
+
+
+def test_history_and_mutations_isolated_by_owner_and_multi_hop_proxy(tmp_path: Path) -> None:
+    app = create_app(
+        settings=_cfg(
+            tmp_path / "own",
+            rate_limit_per_min=20,
+            trust_proxy=True,
+            trust_proxy_hops=2,
+        )
+    )
+    client = TestClient(app)
+
+    h_a = {"X-Forwarded-For": "9.9.9.9, 10.1.1.1, 172.16.0.1"}
+    h_b = {"X-Forwarded-For": "9.9.9.9, 10.2.2.2, 172.16.0.1"}
+
+    r_a = client.post("/api/coach/ask", json={"user_text": "Поясни правило офсайду"}, headers=h_a)
+    r_b = client.post("/api/coach/ask", json={"user_text": "Маю 15 хв на дриблінг"}, headers=h_b)
+    assert r_a.status_code == 200 and r_b.status_code == 200
+    id_a = r_a.json()["request_id"]
+    id_b = r_b.json()["request_id"]
+
+    from app.models import CoachRequest
+
+    app.state.service.handle_ask(CoachRequest(user_text="офсайд?"), client_id="tg:777")
+
+    hist_a = client.get("/api/history", headers=h_a).json()
+    hist_b = client.get("/api/history", headers=h_b).json()
+    assert [x["request_id"] for x in hist_a] == [id_a]
+    assert [x["request_id"] for x in hist_b] == [id_b]
+
+    assert client.post(f"/api/coach/{id_a}/confirm", headers=h_b).status_code == 403
+    assert client.patch(
+        f"/api/coach/{id_a}",
+        json={"output": {"mode": "chat", "answer": "Чужа правка"}},
+        headers=h_b,
+    ).status_code == 403
+    assert client.post(f"/api/coach/{id_a}/confirm", headers=h_a).status_code == 200
+
+    # Legacy record with empty client_id must NOT be editable/confirmable by another client
+    from app.models import RequestRecord
+    from datetime import datetime, timezone
+
+    app.state.service.storage.save_record(
+        RequestRecord(
+            request_id="legacy-empty-owner",
+            client_id="",
+            user_text="офсайд?",
+            status="ok",
+            provider="mock",
+            provider_kind="mock",
+            model="mock",
+            latency_ms=1,
+            result_json='{"mode":"chat","answer":"test"}',
+            created_at=datetime.now(timezone.utc).isoformat(),
+        )
+    )
+    assert client.post("/api/coach/legacy-empty-owner/confirm", headers=h_a).status_code == 403
+
+    # CF-Connecting-IP takes precedence over multi-hop X-Forwarded-For when trust_proxy=True
+    h_cf = {"CF-Connecting-IP": "198.51.100.77", "X-Forwarded-For": "9.9.9.9, 10.1.1.1, 172.16.0.1"}
+    r_cf = client.post("/api/coach/ask", json={"user_text": "Поясни офсайд"}, headers=h_cf)
+    assert r_cf.status_code == 200
+    assert [x["request_id"] for x in client.get("/api/history", headers=h_cf).json()] == [r_cf.json()["request_id"]]
+
+    # Browser session cookie isolates two users behind the exact same IP/NAT
+    c_web1 = TestClient(app)
+    c_web2 = TestClient(app)
+    assert c_web1.get("/").status_code == 200
+    assert c_web2.get("/").status_code == 200
+    assert "coach_sid" in c_web1.cookies and "coach_sid" in c_web2.cookies
+    assert c_web1.cookies["coach_sid"] != c_web2.cookies["coach_sid"]
+    rw1 = c_web1.post("/api/coach/ask", json={"user_text": "Поясни офсайд"})
+    rw2 = c_web2.post("/api/coach/ask", json={"user_text": "Маю 15 хв на дриблінг"})
+    assert [x["request_id"] for x in c_web1.get("/api/history").json()] == [rw1.json()["request_id"]]
+    assert [x["request_id"] for x in c_web2.get("/api/history").json()] == [rw2.json()["request_id"]]
+    assert c_web2.post(f"/api/coach/{rw1.json()['request_id']}/confirm").status_code == 403

@@ -19,7 +19,7 @@ class BaseStorage(ABC):
         pass
 
     @abstractmethod
-    def list_records(self, limit: int = 20) -> list[RequestRecord]:
+    def list_records(self, limit: int = 20, client_id: str | None = None) -> list[RequestRecord]:
         pass
 
     @abstractmethod
@@ -68,7 +68,8 @@ class SQLiteStorage(BaseStorage):
                     created_at TEXT NOT NULL,
                     detected_intent TEXT,
                     sources_json TEXT,
-                    rag_degraded INTEGER NOT NULL DEFAULT 0
+                    rag_degraded INTEGER NOT NULL DEFAULT 0,
+                    client_id TEXT NOT NULL DEFAULT ''
                 )
                 """
             )
@@ -80,6 +81,7 @@ class SQLiteStorage(BaseStorage):
                 "detected_intent TEXT",
                 "sources_json TEXT",
                 "rag_degraded INTEGER NOT NULL DEFAULT 0",
+                "client_id TEXT NOT NULL DEFAULT ''",
             ):
                 try:
                     conn.execute(f"ALTER TABLE coach_requests ADD COLUMN {col_def}")
@@ -108,6 +110,7 @@ class SQLiteStorage(BaseStorage):
             detected_intent=row[13] if len(row) > 13 else None,
             sources_json=row[14] if len(row) > 14 else None,
             rag_degraded=bool(row[15]) if len(row) > 15 else False,
+            client_id=row[16] if len(row) > 16 and row[16] is not None else "",
         )
 
     def save_record(self, record: RequestRecord) -> None:
@@ -118,8 +121,8 @@ class SQLiteStorage(BaseStorage):
                 INSERT OR REPLACE INTO coach_requests (
                     request_id, user_text, status, provider, provider_kind, model,
                     latency_ms, cached, result_json, edited_json, confirmed, error_kind,
-                    created_at, detected_intent, sources_json, rag_degraded
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    created_at, detected_intent, sources_json, rag_degraded, client_id
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """,
                 (
                     record.request_id,
@@ -138,6 +141,7 @@ class SQLiteStorage(BaseStorage):
                     record.detected_intent,
                     record.sources_json,
                     int(record.rag_degraded),
+                    record.client_id,
                 ),
             )
             conn.commit()
@@ -152,7 +156,7 @@ class SQLiteStorage(BaseStorage):
                 """
                 SELECT request_id, user_text, status, provider, provider_kind, model,
                        latency_ms, cached, result_json, edited_json, confirmed, error_kind,
-                       created_at, detected_intent, sources_json, rag_degraded
+                       created_at, detected_intent, sources_json, rag_degraded, client_id
                 FROM coach_requests WHERE request_id = ?
                 """,
                 (request_id,),
@@ -162,18 +166,31 @@ class SQLiteStorage(BaseStorage):
             if close_conn:
                 conn.close()
 
-    def list_records(self, limit: int = 20) -> list[RequestRecord]:
+    def list_records(self, limit: int = 20, client_id: str | None = None) -> list[RequestRecord]:
         conn, close_conn = self._connect()
         try:
-            rows = conn.execute(
-                """
-                SELECT request_id, user_text, status, provider, provider_kind, model,
-                       latency_ms, cached, result_json, edited_json, confirmed, error_kind,
-                       created_at, detected_intent, sources_json, rag_degraded
-                FROM coach_requests ORDER BY created_at DESC LIMIT ?
-                """,
-                (limit,),
-            ).fetchall()
+            if client_id is not None:
+                rows = conn.execute(
+                    """
+                    SELECT request_id, user_text, status, provider, provider_kind, model,
+                           latency_ms, cached, result_json, edited_json, confirmed, error_kind,
+                           created_at, detected_intent, sources_json, rag_degraded, client_id
+                    FROM coach_requests
+                    WHERE client_id = ?
+                    ORDER BY created_at DESC LIMIT ?
+                    """,
+                    (client_id, limit),
+                ).fetchall()
+            else:
+                rows = conn.execute(
+                    """
+                    SELECT request_id, user_text, status, provider, provider_kind, model,
+                           latency_ms, cached, result_json, edited_json, confirmed, error_kind,
+                           created_at, detected_intent, sources_json, rag_degraded, client_id
+                    FROM coach_requests ORDER BY created_at DESC LIMIT ?
+                    """,
+                    (limit,),
+                ).fetchall()
             return [self._row_to_record(r) for r in rows]
         finally:
             if close_conn:

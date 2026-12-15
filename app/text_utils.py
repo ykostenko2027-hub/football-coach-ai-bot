@@ -56,6 +56,7 @@ DURATION_TOKEN_RE = re.compile(
     rf"(?P<half_plus>півтори\s+годин\w*|полтора\s+часа)(?!\w)"
     rf"|(?P<half>пів\s*годин\w*|пол\s*часа)(?!\w)"
     rf"|(?P<quarter>чверть\s+годин\w*|четверть\s+часа)(?!\w)"
+    rf"|(?<![\d.,])(?P<mult_cnt>\d{{1,2}})\s*(?:раз(?:и|ів|а)?|підход(?:и|ів)?|подход(?:а|ов)?|сері(?:ї|й)|сери(?:и|й)|сет(?:и|ів|а|ов)?)\s+по\s+(?P<mult_min>\d{{1,3}})\s*{MINUTE_UNIT_RE}"
     rf"|(?<![\d.,])(?P<num_hr>\d{{1,2}}(?:[.,]\d+)?)(?!\d)\s*{HOUR_UNIT_RE}"
     rf"|(?<!\w)(?P<one_hr>одну\s+годину|один\s+час|годину|година|годинку)(?!\w)"
     rf"|(?<![\d.,+])(?P<num_min>\d{{1,4}})(?:[.,]\d+)?(?!\d)\s*{MINUTE_UNIT_RE}"
@@ -81,7 +82,7 @@ NON_MINUTE_FOLLOW_RE = re.compile(
 # "і 15 на удари", ", потім 20 на паси", ", а 15 на дриблінг", ", 15 удари"
 BARE_ADDITIVE_RE = re.compile(
     r"(?:,\s*(?:і|та|й|и|а\s+потім|потім|потом|а)?\s*|(?:^|\s)(?:і|та|й|и|плюс|\+|а\s+потім|потім|потом|а)\s+)"
-    r"(?<![\d.,])(\d{1,3})(?!\d)",
+    r"(?:(?:ще|еще|ещё)\s+)?(?<![\d.,])(\d{1,3})(?!\d)",
     re.IGNORECASE,
 )
 
@@ -102,6 +103,8 @@ def _find_duration_tokens(text: str) -> list[tuple[int, int, int, str]]:
             mins, kind = 30, "hour"
         elif m.group("quarter"):
             mins, kind = 15, "hour"
+        elif m.group("mult_cnt"):
+            mins, kind = int(m.group("mult_cnt")) * int(m.group("mult_min")), "minute"
         elif m.group("num_hr"):
             val = float(m.group("num_hr").replace(",", "."))
             mins, kind = int(round(val * 60)), "hour"

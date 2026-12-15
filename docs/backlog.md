@@ -29,7 +29,7 @@
 1. [x] **База правил IFAB і методик (`app/rag/`)**: 29 документів (`app/kb_seed.json`, усі 17 правил IFAB) + 29 векторів `gemini-embedding-001` у SQLite, гібридний пошук (BM25 + char 3-gram + косинусна схожість + RAG-уточнення наміру + явний статус деградації `lexical_degraded`).
 2. [x] **Живий довідник фактів**: `app/football_facts.py` (розклад матчів, стадіони, зріст і профілі гравців).
 3. [x] **Модульні новини й Telegram-бот**: `app/news/` (`parser.py`, `storage.py`, `service.py` з AI-перекладом через `LLMGateway`) та `app/bot/` (`keyboards.py`, `formatters.py`, `handlers.py` на `aiogram 3` з `asyncio.to_thread` і rate-limit).
-4. [x] **Незалежний тест RAG**: `eval/rag_eval.py` на **68 запитах** (24 `core` + 24 `independent` + 20 нетронутих `holdout`; живий гібрид `Recall@3 = 98.5%`, `intent_accuracy = 100%`).
+4. [x] **Незалежний тест RAG**: `eval/rag_eval.py` на **68 запитах** (24 `core` + 24 `independent` + 20 `holdout`; офлайн абсолютний BM25 `Recall@3 = 91.2%`, `intent_accuracy = 92.6%`; у живому режимі маршрутизацію наміру виконує `IntentRouter` через `LLMGateway`).
 
 ### ПР17. Інтерфейс і сценарій (Виконано)
 1. [x] **Стани екрана та UI-конфіг**: [`docs/ui-states.md`](ui-states.md), маршрут `/api/ui-config`, приклади входу, валідація полів із підписами й збереженням введеного.

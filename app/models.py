@@ -37,7 +37,7 @@ class CoachRequest(BaseModel):
 class WarmupCooldownBlock(BaseModel):
     model_config = ConfigDict(extra="forbid")
     name: str
-    duration_minutes: int = Field(..., ge=1)
+    duration_minutes: int = Field(..., ge=0)
     description: str
 
 
@@ -204,6 +204,7 @@ class EmbeddingResult(BaseModel):
 
 class RequestRecord(BaseModel):
     request_id: str
+    client_id: str = ""
     user_text: str
     status: str
     provider: str

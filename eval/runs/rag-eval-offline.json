@@ -8,8 +8,8 @@
   },
   "total_cases": 68,
   "recall_at_1": 0.868,
-  "recall_at_3": 0.926,
-  "intent_accuracy": 1.0,
+  "recall_at_3": 0.912,
+  "intent_accuracy": 0.926,
   "core": {
     "total_cases": 24,
     "recall_at_1": 1.0,
@@ -21,14 +21,14 @@
     "total_cases": 24,
     "recall_at_1": 0.833,
     "recall_at_3": 0.917,
-    "intent_accuracy": 1.0,
+    "intent_accuracy": 0.917,
     "degraded_queries": 0
   },
   "holdout": {
     "total_cases": 20,
     "recall_at_1": 0.75,
-    "recall_at_3": 0.85,
-    "intent_accuracy": 1.0,
+    "recall_at_3": 0.8,
+    "intent_accuracy": 0.85,
     "degraded_queries": 0
   },
   "details": [
@@ -199,9 +199,7 @@
       "got_intent": "rule_explanation",
       "expected_doc": "ifab_05_referee",
       "top3_docs": [
-        "ifab_05_referee",
-        "ifab_06_other_officials",
-        "ifab_11_offside"
+        "ifab_05_referee"
       ],
       "hit_at_1": true,
       "hit_at_3": true,
@@ -262,8 +260,7 @@
       "expected_doc": "ifab_08_start_restart",
       "top3_docs": [
         "ifab_08_start_restart",
-        "ifab_09_ball_in_out",
-        "ifab_06_other_officials"
+        "ifab_09_ball_in_out"
       ],
       "hit_at_1": true,
       "hit_at_3": true,
@@ -279,7 +276,7 @@
       "top3_docs": [
         "ifab_10_outcome",
         "ifab_12_fouls_cards",
-        "ifab_14_penalty"
+        "ifab_07_duration"
       ],
       "hit_at_1": true,
       "hit_at_3": true,
@@ -309,9 +306,7 @@
       "got_intent": "training",
       "expected_doc": "train_wall_first_touch",
       "top3_docs": [
-        "train_wall_first_touch",
-        "train_endurance_agility",
-        "train_shooting_finishing"
+        "train_wall_first_touch"
       ],
       "hit_at_1": true,
       "hit_at_3": true,
@@ -326,8 +321,7 @@
       "expected_doc": "train_dribbling_tight_space",
       "top3_docs": [
         "train_dribbling_tight_space",
-        "train_endurance_agility",
-        "train_shooting_finishing"
+        "train_endurance_agility"
       ],
       "hit_at_1": true,
       "hit_at_3": true,
@@ -357,9 +351,7 @@
       "got_intent": "chat",
       "expected_doc": "tactics_center_back",
       "top3_docs": [
-        "tactics_center_back",
-        "tactics_striker_pressing",
-        "tactics_injury_prevention"
+        "tactics_center_back"
       ],
       "hit_at_1": true,
       "hit_at_3": true,
@@ -374,8 +366,7 @@
       "expected_doc": "tactics_midfielder_scanning",
       "top3_docs": [
         "tactics_midfielder_scanning",
-        "tactics_center_back",
-        "tactics_striker_pressing"
+        "tactics_center_back"
       ],
       "hit_at_1": true,
       "hit_at_3": true,
@@ -450,7 +441,7 @@
       "top3_docs": [
         "ifab_09_ball_in_out",
         "ifab_15_throw_in",
-        "ifab_08_start_restart"
+        "tactics_striker_pressing"
       ],
       "hit_at_1": true,
       "hit_at_3": true,
@@ -477,32 +468,29 @@
       "suite": "independent",
       "query": "Що буде, якщо під час матчу м'яч луснув або на газон вилетів зайвий м'яч?",
       "expected_intent": "rule_explanation",
-      "got_intent": "rule_explanation",
+      "got_intent": "chat",
       "expected_doc": "ifab_02_ball",
       "top3_docs": [
-        "ifab_03_players",
-        "ifab_07_duration",
-        "ifab_10_outcome"
+        "ifab_03_players"
       ],
       "hit_at_1": false,
       "hit_at_3": false,
-      "intent_ok": true,
+      "intent_ok": false,
       "rag_mode": "lexical"
     },
     {
       "suite": "independent",
       "query": "Чи може польовий гравець стати у ворота замість голкіпера під час гри?",
       "expected_intent": "rule_explanation",
-      "got_intent": "rule_explanation",
+      "got_intent": "chat",
       "expected_doc": "ifab_03_players",
       "top3_docs": [
         "ifab_03_players",
-        "ifab_15_throw_in",
         "ifab_12_backpass"
       ],
       "hit_at_1": true,
       "hit_at_3": true,
-      "intent_ok": true,
+      "intent_ok": false,
       "rag_mode": "lexical"
     },
     {
@@ -529,8 +517,7 @@
       "expected_doc": "ifab_06_other_officials",
       "top3_docs": [
         "ifab_06_other_officials",
-        "ifab_03_players",
-        "ifab_05_referee"
+        "ifab_03_players"
       ],
       "hit_at_1": true,
       "hit_at_3": true,
@@ -625,8 +612,8 @@
       "expected_doc": "ifab_12_fouls_cards",
       "top3_docs": [
         "ifab_12_fouls_cards",
-        "ifab_14_penalty",
-        "ifab_12_handball"
+        "ifab_12_handball",
+        "ifab_14_penalty"
       ],
       "hit_at_1": true,
       "hit_at_3": true,
@@ -721,8 +708,7 @@
       "expected_doc": "train_wall_first_touch",
       "top3_docs": [
         "train_wall_first_touch",
-        "train_free_kick_technique",
-        "train_endurance_agility"
+        "train_free_kick_technique"
       ],
       "hit_at_1": true,
       "hit_at_3": true,
@@ -737,8 +723,7 @@
       "expected_doc": "train_dribbling_tight_space",
       "top3_docs": [
         "train_endurance_agility",
-        "train_dribbling_tight_space",
-        "train_free_kick_technique"
+        "train_dribbling_tight_space"
       ],
       "hit_at_1": false,
       "hit_at_3": true,
@@ -752,9 +737,7 @@
       "got_intent": "training",
       "expected_doc": "train_shooting_finishing",
       "top3_docs": [
-        "train_shooting_finishing",
-        "train_free_kick_technique",
-        "train_endurance_agility"
+        "train_shooting_finishing"
       ],
       "hit_at_1": true,
       "hit_at_3": true,
@@ -770,7 +753,7 @@
       "top3_docs": [
         "tactics_striker_pressing",
         "tactics_center_back",
-        "tactics_midfielder_scanning"
+        "ifab_09_ball_in_out"
       ],
       "hit_at_1": true,
       "hit_at_3": true,
@@ -799,8 +782,8 @@
       "expected_doc": "ifab_03_players",
       "top3_docs": [
         "ifab_16_goal_kick",
-        "ifab_11_offside",
-        "ifab_12_backpass"
+        "ifab_12_backpass",
+        "ifab_11_offside"
       ],
       "hit_at_1": false,
       "hit_at_3": false,
@@ -878,12 +861,10 @@
       "got_intent": "rule_explanation",
       "expected_doc": "ifab_02_ball",
       "top3_docs": [
-        "ifab_03_players",
-        "ifab_01_field",
-        "ifab_02_ball"
+        "ifab_03_players"
       ],
       "hit_at_1": false,
-      "hit_at_3": true,
+      "hit_at_3": false,
       "intent_ok": true,
       "rag_mode": "lexical"
     },
@@ -891,15 +872,14 @@
       "suite": "holdout",
       "query": "Якої ширини й висоти футбольні ворота?",
       "expected_intent": "rule_explanation",
-      "got_intent": "rule_explanation",
+      "got_intent": "chat",
       "expected_doc": "ifab_01_field",
       "top3_docs": [
-        "ifab_01_field",
-        "train_shooting_finishing"
+        "ifab_01_field"
       ],
       "hit_at_1": true,
       "hit_at_3": true,
-      "intent_ok": true,
+      "intent_ok": false,
       "rag_mode": "lexical"
     },
     {
@@ -936,16 +916,15 @@
       "suite": "holdout",
       "query": "Скільки хвилин триває один тайм і чи додають час за зупинки?",
       "expected_intent": "rule_explanation",
-      "got_intent": "rule_explanation",
+      "got_intent": "chat",
       "expected_doc": "ifab_07_duration",
       "top3_docs": [
         "ifab_07_duration",
-        "ifab_03_players",
-        "ifab_09_ball_in_out"
+        "ifab_03_players"
       ],
       "hit_at_1": true,
       "hit_at_3": true,
-      "intent_ok": true,
+      "intent_ok": false,
       "rag_mode": "lexical"
     },
     {
@@ -956,8 +935,7 @@
       "expected_doc": "ifab_10_outcome",
       "top3_docs": [
         "ifab_02_ball",
-        "ifab_07_duration",
-        "ifab_12_fouls_cards"
+        "ifab_07_duration"
       ],
       "hit_at_1": false,
       "hit_at_3": false,
@@ -973,7 +951,7 @@
       "top3_docs": [
         "ifab_09_ball_in_out",
         "ifab_11_offside",
-        "ifab_14_penalty"
+        "ifab_02_ball"
       ],
       "hit_at_1": true,
       "hit_at_3": true,
@@ -984,16 +962,12 @@
       "suite": "holdout",
       "query": "З якої точки починають гру після пропущеного м'яча?",
       "expected_intent": "rule_explanation",
-      "got_intent": "rule_explanation",
+      "got_intent": "chat",
       "expected_doc": "ifab_08_start_restart",
-      "top3_docs": [
-        "ifab_16_goal_kick",
-        "ifab_15_throw_in",
-        "ifab_02_ball"
-      ],
+      "top3_docs": [],
       "hit_at_1": false,
       "hit_at_3": false,
-      "intent_ok": true,
+      "intent_ok": false,
       "rag_mode": "lexical"
     },
     {
@@ -1004,8 +978,7 @@
       "expected_doc": "ifab_13_free_kicks",
       "top3_docs": [
         "ifab_13_free_kicks",
-        "ifab_12_backpass",
-        "ifab_01_field"
+        "ifab_12_backpass"
       ],
       "hit_at_1": true,
       "hit_at_3": true,
@@ -1067,9 +1040,7 @@
       "got_intent": "training",
       "expected_doc": "train_endurance_agility",
       "top3_docs": [
-        "train_endurance_agility",
-        "train_dribbling_tight_space",
-        "ifab_07_duration"
+        "train_endurance_agility"
       ],
       "hit_at_1": true,
       "hit_at_3": true,
@@ -1084,8 +1055,7 @@
       "expected_doc": "tactics_striker_pressing",
       "top3_docs": [
         "tactics_striker_pressing",
-        "tactics_midfielder_scanning",
-        "tactics_center_back"
+        "tactics_midfielder_scanning"
       ],
       "hit_at_1": true,
       "hit_at_3": true,

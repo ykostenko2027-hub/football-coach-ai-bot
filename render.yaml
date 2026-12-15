@@ -39,6 +39,8 @@ services:
         value: "1"
       - key: TRUST_PROXY
         value: "1"
+      - key: TRUST_PROXY_HOPS
+        value: "1"
       - key: LLM_TIMEOUT_S
         value: "15.0"
       - key: TOTAL_DEADLINE_S

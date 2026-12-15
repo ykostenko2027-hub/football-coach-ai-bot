@@ -29,15 +29,31 @@ STATIC_UI_PATH = Path(__file__).resolve().parent / "static" / "index.html"
 UI_HTML = STATIC_UI_PATH.read_text(encoding="utf-8")
 
 
-def _client_id(request: Request, trust_proxy: bool = False) -> str:
+SESSION_COOKIE_NAME = "coach_sid"
+
+
+def _client_id(request: Request, trust_proxy: bool = False, proxy_hops: int = 1) -> str:
     if trust_proxy:
+        cf_ip = request.headers.get("CF-Connecting-IP", "").strip()
+        if cf_ip:
+            return cf_ip
         forwarded = request.headers.get("X-Forwarded-For", "").strip()
         if forwarded:
-            # Use the rightmost IP appended by the reverse proxy to prevent client header spoofing.
             parts = [p.strip() for p in forwarded.split(",") if p.strip()]
             if parts:
-                return parts[-1]
+                idx = max(0, len(parts) - max(1, proxy_hops))
+                return parts[idx]
+        real_ip = request.headers.get("X-Real-IP", "").strip()
+        if real_ip:
+            return real_ip
     return request.client.host if request.client else "default"
+
+
+def _owner_id(request: Request, trust_proxy: bool = False, proxy_hops: int = 1) -> str:
+    sid = request.cookies.get(SESSION_COOKIE_NAME, "").strip()
+    if sid and len(sid) >= 16 and sid.isalnum():
+        return f"web:{sid}"
+    return _client_id(request, trust_proxy, proxy_hops)
 
 
 def create_app(
@@ -231,8 +247,23 @@ def create_app(
         )
 
     @application.get("/", response_class=HTMLResponse)
-    def index() -> HTMLResponse:
-        return HTMLResponse(content=UI_HTML)
+    def index(request: Request) -> HTMLResponse:
+        resp = HTMLResponse(content=UI_HTML)
+        sid = request.cookies.get(SESSION_COOKIE_NAME, "").strip()
+        if not (sid and len(sid) >= 16 and sid.isalnum()):
+            is_https = (
+                request.url.scheme == "https"
+                or request.headers.get("X-Forwarded-Proto", "").lower() == "https"
+            )
+            resp.set_cookie(
+                key=SESSION_COOKIE_NAME,
+                value=uuid.uuid4().hex,
+                httponly=True,
+                samesite="lax",
+                secure=is_https,
+                max_age=60 * 60 * 24 * 30,
+            )
+        return resp
 
     @application.get("/api/ui-config", response_model=UIConfigResponse)
     def ui_config() -> UIConfigResponse:
@@ -250,7 +281,7 @@ def create_app(
 
     @application.get("/api/news")
     def get_news(request: Request, user_id: str = "default", limit: int = 6) -> dict:
-        news_rate_limiter.check(_client_id(request, cfg.trust_proxy))
+        news_rate_limiter.check(_client_id(request, cfg.trust_proxy, cfg.trust_proxy_hops))
         return news_service.get_news(
             user_id=user_id,
             limit=max(1, min(limit, 20)),
@@ -259,17 +290,17 @@ def create_app(
 
     @application.get("/api/news/prefs/{user_id}")
     def get_news_prefs(request: Request, user_id: str) -> dict:
-        read_rate_limiter.check(_client_id(request, cfg.trust_proxy))
+        read_rate_limiter.check(_client_id(request, cfg.trust_proxy, cfg.trust_proxy_hops))
         return news_service.get_prefs(user_id).to_dict()
 
     @application.post("/api/news/prefs/{user_id}/toggle")
     def toggle_news_pref(request: Request, user_id: str, category: str, value: str) -> dict:
-        news_rate_limiter.check(_client_id(request, cfg.trust_proxy))
+        news_rate_limiter.check(_client_id(request, cfg.trust_proxy, cfg.trust_proxy_hops))
         return news_service.toggle_filter(user_id, category, value).to_dict()
 
     @application.get("/api/knowledge/search")
     def search_knowledge(request: Request, q: str, top_k: int = 3) -> dict:
-        kb_rate_limiter.check(_client_id(request, cfg.trust_proxy))
+        kb_rate_limiter.check(_client_id(request, cfg.trust_proxy, cfg.trust_proxy_hops))
         if len(q.strip()) < 2:
             raise AppError("validation_error", "Query 'q' must contain at least 2 characters", False, 422)
         return service.search_knowledge(
@@ -294,13 +325,15 @@ def create_app(
     @application.post("/api/coach/ask", response_model=CoachResponse)
     def ask_coach(request: Request, body: CoachRequest) -> CoachResponse:
         rid = request.state.request_id
-        client_id = _client_id(request, cfg.trust_proxy)
+        client_id = _client_id(request, cfg.trust_proxy, cfg.trust_proxy_hops)
+        owner_id = _owner_id(request, cfg.trust_proxy, cfg.trust_proxy_hops)
         idem_key = request.headers.get("Idempotency-Key")
         telemetry.log(rid, "controller", "ask_received")
         response = service.handle_ask(
             body,
             request_id=rid,
             client_id=client_id,
+            owner_id=owner_id,
             idempotency_key=idem_key,
         )
         telemetry.log(
@@ -318,18 +351,24 @@ def create_app(
     def edit_coach_response(
         request: Request, request_id: str, body: CoachEditRequest
     ) -> CoachResponse:
-        read_rate_limiter.check(_client_id(request, cfg.trust_proxy))
-        return service.edit_response(request_id, body)
+        cid = _client_id(request, cfg.trust_proxy, cfg.trust_proxy_hops)
+        oid = _owner_id(request, cfg.trust_proxy, cfg.trust_proxy_hops)
+        read_rate_limiter.check(cid)
+        return service.edit_response(request_id, body, client_id=oid)
 
     @application.post("/api/coach/{request_id}/confirm", response_model=CoachResponse)
     def confirm_coach_response(request: Request, request_id: str) -> CoachResponse:
-        read_rate_limiter.check(_client_id(request, cfg.trust_proxy))
-        return service.confirm_response(request_id)
+        cid = _client_id(request, cfg.trust_proxy, cfg.trust_proxy_hops)
+        oid = _owner_id(request, cfg.trust_proxy, cfg.trust_proxy_hops)
+        read_rate_limiter.check(cid)
+        return service.confirm_response(request_id, client_id=oid)
 
     @application.get("/api/history", response_model=list[RequestRecord])
     def history(request: Request, limit: int = 20) -> list[RequestRecord]:
-        read_rate_limiter.check(_client_id(request, cfg.trust_proxy))
-        return service.get_history(limit=max(1, min(limit, 100)))
+        cid = _client_id(request, cfg.trust_proxy, cfg.trust_proxy_hops)
+        oid = _owner_id(request, cfg.trust_proxy, cfg.trust_proxy_hops)
+        read_rate_limiter.check(cid)
+        return service.get_history(limit=max(1, min(limit, 100)), client_id=oid)
 
     return application
 

@@ -107,10 +107,12 @@ class CoachService:
         req: CoachRequest,
         request_id: str | None = None,
         client_id: str = "default",
+        owner_id: str | None = None,
         idempotency_key: str | None = None,
     ) -> CoachResponse:
+        record_owner = owner_id if owner_id is not None else client_id
         scoped_idem = (
-            self._scoped_idem_key(client_id, idempotency_key, req.user_text)
+            self._scoped_idem_key(record_owner, idempotency_key, req.user_text)
             if idempotency_key
             else None
         )
@@ -141,6 +143,7 @@ class CoachService:
             self.storage.save_record(
                 RequestRecord(
                     request_id=rid,
+                    client_id=record_owner,
                     user_text=req.user_text,
                     status="error",
                     provider=self.settings.llm_provider,
@@ -167,6 +170,7 @@ class CoachService:
             self.storage.save_record(
                 RequestRecord(
                     request_id=rid,
+                    client_id=record_owner,
                     user_text=req.user_text,
                     status="blocked",
                     provider=self.settings.llm_provider,
@@ -206,6 +210,7 @@ class CoachService:
         self.storage.save_record(
             RequestRecord(
                 request_id=rid,
+                client_id=record_owner,
                 user_text=req.user_text,
                 status="ok",
                 provider=self.settings.llm_provider,
@@ -252,10 +257,17 @@ class CoachService:
             self._set_idempotent(scoped_idem, resp)
         return resp
 
-    def edit_response(self, request_id: str, edit_req: CoachEditRequest) -> CoachResponse:
+    def edit_response(
+        self,
+        request_id: str,
+        edit_req: CoachEditRequest,
+        client_id: str | None = None,
+    ) -> CoachResponse:
         rec = self.storage.get_record(request_id)
         if rec is None:
             raise AppError("not_found", f"Request {request_id} not found", False, 404)
+        if client_id is not None and rec.client_id != client_id:
+            raise AppError("forbidden", "Немає доступу до чужого запису", False, 403)
         if rec.status != "ok":
             raise AppError(
                 "validation_error",
@@ -293,10 +305,12 @@ class CoachService:
             confirmed=rec.confirmed,
         )
 
-    def confirm_response(self, request_id: str) -> CoachResponse:
+    def confirm_response(self, request_id: str, client_id: str | None = None) -> CoachResponse:
         rec = self.storage.get_record(request_id)
         if rec is None:
             raise AppError("not_found", f"Request {request_id} not found", False, 404)
+        if client_id is not None and rec.client_id != client_id:
+            raise AppError("forbidden", "Немає доступу до чужого запису", False, 403)
         if rec.status != "ok":
             raise AppError(
                 "validation_error",
@@ -383,5 +397,5 @@ class CoachService:
             "hits": [h.model_dump() for h in hits],
         }
 
-    def get_history(self, limit: int = 20) -> list[RequestRecord]:
-        return self.storage.list_records(limit=limit)
+    def get_history(self, limit: int = 20, client_id: str | None = None) -> list[RequestRecord]:
+        return self.storage.list_records(limit=limit, client_id=client_id)

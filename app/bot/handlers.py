@@ -295,8 +295,9 @@ def build_router(
     @router.callback_query(F.data.startswith("confirm:"))
     async def cb_confirm(cb: CallbackQuery) -> None:
         rid = cb.data.split(":", 1)[1]
+        uid = str(cb.from_user.id)
         try:
-            resp = await asyncio.to_thread(coach_service.confirm_response, rid)
+            resp = await asyncio.to_thread(coach_service.confirm_response, rid, f"tg:{uid}")
             await cb.message.edit_text(
                 format_coach_reply(resp),
                 reply_markup=answer_actions_keyboard(rid, confirmed=True),

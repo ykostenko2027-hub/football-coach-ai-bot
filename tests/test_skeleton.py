@@ -5,7 +5,7 @@ from fastapi.testclient import TestClient
 from app.gateway import LLMGateway
 from app.main import create_app
 from app.models import CoachRequest, ErrorResponse
-from app.orchestration import CoachOrchestrator
+from app.coach import CoachOrchestrator
 from app.service import CoachService
 from app.settings import Settings
 from app.storage import SQLiteStorage
