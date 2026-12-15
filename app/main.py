@@ -61,6 +61,7 @@ def create_app(
     kb_rate_limiter = ClientRateLimiter(cfg.rate_limit_per_min)
     read_rate_limiter = ClientRateLimiter(max(cfg.rate_limit_per_min * 2, 30))
     started_at = time.monotonic()
+    bot_state = {"status": "disabled"}
 
     @asynccontextmanager
     async def lifespan(_app: FastAPI):
@@ -80,11 +81,18 @@ def create_app(
 
                 async def _poll_bot() -> None:
                     try:
+                        if hasattr(bot_obj, "delete_webhook"):
+                            await bot_obj.delete_webhook(drop_pending_updates=False)
+                        bot_state["status"] = "running"
+                        print("[bot] Telegram polling started")
                         telemetry.log("bot-startup", "bot", "polling_started")
                         await dp_obj.start_polling(bot_obj, handle_signals=False)
                     except asyncio.CancelledError:
+                        bot_state["status"] = "stopped"
                         raise
                     except Exception as exc:
+                        bot_state["status"] = f"error:{type(exc).__name__}"
+                        print(f"[bot] Polling failed: {type(exc).__name__}: {exc}")
                         telemetry.log(
                             "bot-polling",
                             "bot",
@@ -96,6 +104,8 @@ def create_app(
 
                 bot_task = asyncio.create_task(_poll_bot())
             except Exception as exc:
+                bot_state["status"] = f"error:{type(exc).__name__}"
+                print(f"[bot] Init failed: {type(exc).__name__}: {exc}")
                 telemetry.log(
                     "bot-startup",
                     "bot",
@@ -104,6 +114,8 @@ def create_app(
                     status="error",
                     error_type=type(exc).__name__,
                 )
+        elif cfg.run_bot_with_api:
+            print("[bot] RUN_BOT_WITH_API=1, but TELEGRAM_BOT_TOKEN is empty; bot skipped")
         try:
             yield
         finally:
@@ -269,7 +281,9 @@ def create_app(
     @application.get("/api/health", response_model=HealthResponse)
     def health() -> HealthResponse:
         uptime_s = int(time.monotonic() - started_at)
-        return service.get_health(uptime_s=uptime_s)
+        h = service.get_health(uptime_s=uptime_s)
+        h.extra["telegram_bot"] = bot_state["status"]
+        return h
 
     @application.head("/api/health", include_in_schema=False)
     def health_head() -> Response:
