@@ -87,6 +87,13 @@ class CoachStructuredOutput(BaseModel):
     missing_info: str | None = None
 
 
+class IntentClassification(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    intent: Literal["training", "rule_explanation", "motivation", "chat"]
+    confidence: float = Field(default=0.9, ge=0.0, le=1.0)
+    search_query: str = Field(default="", max_length=200)
+
+
 class TranslatedNewsItem(BaseModel):
     model_config = ConfigDict(extra="forbid")
     index: int = Field(..., ge=0)

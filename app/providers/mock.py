@@ -11,6 +11,7 @@ from app.models import (
     EmbeddingRequest,
     EmbeddingResult,
     EvalJudgeVerdict,
+    IntentClassification,
     MotivationSpeech,
     NewsCuratedOutput,
     ProviderRequest,
@@ -320,6 +321,16 @@ class MockProvider(BaseProvider):
             rationale="Mock judge: відповідь структурована, точна, безпечна та узгоджена з базою знань.",
         )
 
+    def _build_router_output(self, request: ProviderRequest) -> IntentClassification:
+        from app.rag.intents import detect_intent_with_confidence
+
+        intent, explicit = detect_intent_with_confidence(request.user_text)
+        return IntentClassification(
+            intent=intent,
+            confidence=0.92 if explicit else 0.7,
+            search_query="",
+        )
+
     def generate(self, request: ProviderRequest) -> ProviderResult:
         if self.delay_ms > 0:
             time.sleep(self.delay_ms / 1000.0)
@@ -330,6 +341,8 @@ class MockProvider(BaseProvider):
             output = self._build_news_output(request)
         elif request.schema_name == "eval_judge_verdict":
             output = self._build_judge_output(request)
+        elif request.schema_name == "intent_classification":
+            output = self._build_router_output(request)
         else:
             output = self._build_output(request)
         payload = json.dumps(output.model_dump(), ensure_ascii=False)

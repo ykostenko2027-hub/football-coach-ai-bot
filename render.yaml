@@ -23,6 +23,8 @@ services:
         sync: false
       - key: EMBEDDINGS_ENABLED
         value: "1"
+      - key: INTENT_ROUTER_ENABLED
+        value: "1"
       - key: EMBEDDING_MODEL
         value: gemini-embedding-001
       - key: EMBEDDING_DIMENSIONS

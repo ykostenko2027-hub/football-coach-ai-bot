@@ -9,10 +9,13 @@ from typing import Any
 from app.embeddings import cosine_similarity
 from app.models import KnowledgeHit
 from app.rag.intents import detect_intent, detect_intent_with_confidence
-from app.rag.text import char_ngrams, tokenize
+from app.rag.text import char_ngrams, stem_token, tokenize
 
 SEED_FILE = Path(__file__).resolve().parent.parent / "kb_seed.json"
 EMBEDDINGS_FILE = Path(__file__).resolve().parent.parent / "kb_embeddings.json"
+SEMANTIC_ABS_FLOOR = 0.67
+SEMANTIC_ABS_SPAN = 0.20
+ABS_INTENT_REFINE_THRESHOLD = 0.48
 
 
 @dataclass
@@ -238,8 +241,15 @@ class FootballKnowledgeBase:
                 tf = tf_map[qt]
                 s += idf * (tf * (k1 + 1.0)) / (tf + k1 * (1.0 - b + b * dl / self._avgdl))
             scores.append(s)
-        max_s = max(scores) if scores else 0.0
-        return [s / max_s if max_s > 0 else 0.0 for s in scores]
+        stemmed_unique = list(dict.fromkeys(stem_token(t) for t in q_tokens))
+        max_idf = math.log(1.0 + (n_docs + 0.5) / 0.5)
+        ceiling = 0.0
+        for st in stemmed_unique:
+            df = self._doc_freqs.get(st, 0)
+            idf = math.log(1.0 + (n_docs - df + 0.5) / (df + 0.5)) if df > 0 else max_idf
+            ceiling += idf * (k1 + 1.0)
+        ceiling = max(ceiling, 1.0)
+        return [min(1.0, s / ceiling) for s in scores]
 
     def _ngram_cosine_score(self, q_ngrams: Counter[str], d_ngrams: Counter[str]) -> float:
         if not q_ngrams or not d_ngrams:
@@ -285,39 +295,47 @@ class FootballKnowledgeBase:
             cosine_similarity(q_vec, d_vec) if d_vec else 0.0
             for d_vec in self._doc_vectors
         ]
-        max_s = max(raw_sims) if raw_sims else 0.0
-        min_s = min(raw_sims) if raw_sims else 0.0
-        if max_s <= 0.45 or max_s - min_s < 1e-6:
-            return None, SearchMeta(rag_mode="hybrid", degraded=False, error_kind=None)
-        strength = min(1.0, max(0.0, (max_s - 0.45) / 0.35))
-        scores = [round(((s - min_s) / (max_s - min_s)) * strength, 4) for s in raw_sims]
+        scores = [
+            round(max(0.0, min(1.0, (s - SEMANTIC_ABS_FLOOR) / SEMANTIC_ABS_SPAN)), 4)
+            for s in raw_sims
+        ]
         return scores, SearchMeta(rag_mode="hybrid", degraded=False, error_kind=None)
 
     def search_with_meta(
         self,
         query: str,
         top_k: int = 3,
-        min_score: float = 0.16,
+        min_score: float = 0.20,
         request_id: str = "search",
+        override_intent: str | None = None,
+        search_query: str | None = None,
     ) -> tuple[str, list[KnowledgeHit], SearchMeta]:
-        intent, intent_explicit = detect_intent_with_confidence(query)
-        q_tokens = tokenize(query)
-        q_ngrams = char_ngrams(query)
-        bm25_norm = self._bm25_scores(q_tokens)
-        sem_norm, meta = self._semantic_scores(query, request_id=request_id)
+        if override_intent is not None:
+            intent, intent_explicit = override_intent, True
+        else:
+            intent, intent_explicit = detect_intent_with_confidence(query)
+
+        effective_query = (
+            f"{query} {search_query}".strip()
+            if search_query and search_query.strip()
+            else query
+        )
+        q_tokens = tokenize(effective_query)
+        q_ngrams = char_ngrams(effective_query)
+        bm25_abs = self._bm25_scores(q_tokens)
+        sem_abs, meta = self._semantic_scores(effective_query, request_id=request_id)
         self.last_search_meta = meta
 
         scored: list[tuple[float, dict]] = []
         for idx, doc in enumerate(self.docs):
             cos = self._ngram_cosine_score(q_ngrams, self._doc_ngrams[idx])
-            lex = bm25_norm[idx]
-            if sem_norm is not None:
-                raw = 0.40 * lex + 0.20 * cos + 0.40 * sem_norm[idx]
+            lex = bm25_abs[idx]
+            if sem_abs is not None:
+                raw = 0.45 * lex + 0.15 * cos + 0.40 * sem_abs[idx]
             else:
-                raw = 0.62 * lex + 0.38 * cos
-            # Apply category boost only when regex intent matched explicitly (never boost default fallback).
-            if intent_explicit and raw > 0.06 and doc["category"] == intent:
-                raw = min(1.0, raw + 0.16)
+                raw = 0.72 * lex + 0.28 * cos
+            if intent_explicit and raw >= 0.12 and doc["category"] == intent:
+                raw = min(1.0, raw + 0.10)
             if raw >= min_score:
                 scored.append((round(raw, 3), doc))
 
@@ -335,12 +353,9 @@ class FootballKnowledgeBase:
             for sc, doc in scored[:top_k]
         ]
 
-        # When regex did not match any explicit intent, let a confident RAG top hit refine intent
-        # instead of defaulting blindly to 'chat'.
-        if not intent_explicit and hits and hits[0].score >= 0.35:
+        if override_intent is None and not intent_explicit and hits and hits[0].score >= ABS_INTENT_REFINE_THRESHOLD:
             intent = hits[0].category
 
-        # Ensure motivation queries always have the coach-quotes anchor document even without a named coach.
         if intent == "motivation" and not hits:
             mot_doc = next((d for d in self.docs if d["category"] == "motivation"), None)
             if mot_doc is not None:
@@ -362,10 +377,17 @@ class FootballKnowledgeBase:
         self,
         query: str,
         top_k: int = 3,
-        min_score: float = 0.16,
+        min_score: float = 0.20,
         request_id: str = "search",
+        override_intent: str | None = None,
+        search_query: str | None = None,
     ) -> tuple[str, list[KnowledgeHit]]:
         intent, hits, _ = self.search_with_meta(
-            query, top_k=top_k, min_score=min_score, request_id=request_id
+            query,
+            top_k=top_k,
+            min_score=min_score,
+            request_id=request_id,
+            override_intent=override_intent,
+            search_query=search_query,
         )
         return intent, hits

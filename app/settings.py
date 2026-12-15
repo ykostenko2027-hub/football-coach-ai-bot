@@ -44,6 +44,7 @@ class Settings(BaseModel):
     live_facts_enabled: bool = True
     news_live_enabled: bool = True
     embeddings_enabled: bool = True
+    intent_router_enabled: bool = True
     embedding_model: str = Field(default="gemini-embedding-001", min_length=1)
     embedding_dimensions: int = Field(default=256, ge=64, le=3072)
     mock_delay_ms: int = Field(default=0, ge=0)
@@ -94,6 +95,7 @@ def load_settings() -> Settings:
         live_facts_enabled=os.getenv("LIVE_FACTS_ENABLED", "1").strip() not in ("0", "false", "no"),
         news_live_enabled=os.getenv("NEWS_LIVE_ENABLED", "1").strip() not in ("0", "false", "no"),
         embeddings_enabled=os.getenv("EMBEDDINGS_ENABLED", "1").strip() not in ("0", "false", "no"),
+        intent_router_enabled=os.getenv("INTENT_ROUTER_ENABLED", "1").strip() not in ("0", "false", "no"),
         embedding_model=os.getenv("EMBEDDING_MODEL", "gemini-embedding-001").strip(),
         embedding_dimensions=int(os.getenv("EMBEDDING_DIMENSIONS", "256")),
         mock_delay_ms=int(os.getenv("MOCK_DELAY_MS", "0")),

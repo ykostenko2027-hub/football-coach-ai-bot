@@ -5,6 +5,7 @@ from app.coach.guardrails import (
     check_guardrails,
 )
 from app.coach.orchestrator import CoachOrchestrator
+from app.coach.router import IntentRouter
 from app.coach.prompts import (
     KB_BUDGET_CHARS,
     PROMPT_DIR,
@@ -33,6 +34,7 @@ __all__ = [
     "INJECTION_MESSAGE",
     "INJECTION_PATTERNS",
     "INJURY_MESSAGE",
+    "IntentRouter",
     "KB_BUDGET_CHARS",
     "PROMPT_DIR",
     "PROMPT_VERSION",

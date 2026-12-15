@@ -9,6 +9,7 @@ from app.coach.prompts import (
     load_prompt,
     render_prompt,
 )
+from app.coach.router import IntentRouter
 from app.coach.validators import (
     build_degraded_output,
     is_rule_grounded_in_kb,
@@ -36,6 +37,7 @@ class CoachOrchestrator:
         gateway: LLMGateway,
         telemetry: TelemetryLogger,
         kb: FootballKnowledgeBase | None = None,
+        intent_router: IntentRouter | None = None,
     ) -> None:
         self.settings = settings
         self.gateway = gateway
@@ -58,6 +60,16 @@ class CoachOrchestrator:
             )
         self.kb = kb or FootballKnowledgeBase(db_path=settings.db_path, embedder=embedder)
         self.facts = FootballFactsResolver(live_enabled=settings.live_facts_enabled)
+        if intent_router is not None:
+            self.intent_router: IntentRouter | None = intent_router
+        elif (
+            settings.intent_router_enabled
+            and settings.llm_provider in ("gemini", "openai_compat")
+            and settings.llm_api_key.strip()
+        ):
+            self.intent_router = IntentRouter(settings, gateway, telemetry)
+        else:
+            self.intent_router = None
 
     def _request(
         self,
@@ -146,8 +158,17 @@ class CoachOrchestrator:
                 )
                 return cached_out.model_copy(deep=True), res, False, None
 
+        routed = (
+            self.intent_router.classify(request_id, user_text, deadline=deadline)
+            if self.intent_router is not None and self.settings.ai_enabled
+            else None
+        )
         intent, raw_hits, search_meta = self.kb.search_with_meta(
-            user_text, top_k=3, request_id=request_id
+            user_text,
+            top_k=3,
+            request_id=request_id,
+            override_intent=routed.intent if routed is not None else None,
+            search_query=routed.search_query if routed is not None else None,
         )
         if search_meta.degraded:
             self.telemetry.log(
@@ -172,16 +193,8 @@ class CoachOrchestrator:
                 score=1.0,
             )
             hits = [live_hit] if intent == "chat" else [live_hit] + (same_cat or raw_hits)[:1]
-        elif (
-            intent == "chat"
-            and raw_hits
-            and raw_hits[0].category == "rule_explanation"
-            and raw_hits[0].score >= 0.55
-            and (not same_cat or raw_hits[0].score > same_cat[0].score + 0.12)
-        ):
-            # Sync intent with the confident IFAB hit so the model is not nudged into 'chat' mode.
-            intent = "rule_explanation"
-            hits = [h for h in raw_hits if h.category == "rule_explanation"] or raw_hits
+        elif intent == "chat":
+            hits = same_cat
         else:
             hits = same_cat if same_cat else raw_hits
 

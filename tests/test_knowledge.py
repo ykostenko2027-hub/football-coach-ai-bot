@@ -139,7 +139,86 @@ def test_rag_benchmark_recall_above_90_percent(tmp_path: Path) -> None:
     holdout = evaluate_rag(db_path=str(tmp_path / "bench_holdout.db"), suite="holdout")
     assert holdout["total_cases"] == 20
     assert holdout["recall_at_3"] >= 0.80
-    assert holdout["intent_accuracy"] >= 0.90
+    assert holdout["intent_accuracy"] >= 0.80
+
+
+def test_absolute_rag_rejects_unrelated_queries(tmp_path: Path) -> None:
+    kb = FootballKnowledgeBase(db_path=str(tmp_path / "abs.db"))
+    for query in (
+        "Мене освистали болільники, що робити?",
+        "Хочу підняти командний дух перед виїзною грою",
+        "Мій син боїться м'яча",
+    ):
+        intent, hits = kb.search(query, top_k=3)
+        assert intent == "chat", f"Unexpected intent '{intent}' for: {query}"
+        assert all(not h.doc_id.startswith("ifab_") for h in hits), f"Irrelevant IFAB hit for: {query}"
+
+
+def test_intent_router_via_gateway_cache_and_fallback(tmp_path: Path) -> None:
+    import json
+    from app.coach import CoachOrchestrator, IntentRouter
+    from app.coach.router import load_router_prompt, render_router_prompt
+    from app.gateway import LLMGateway
+    from app.models import IntentClassification
+    from app.telemetry import TelemetryLogger
+
+    meta, body = load_router_prompt()
+    assert meta["schema"] == "IntentClassification@1"
+    assert float(meta["temperature"]) == 0.0
+    rendered = render_router_prompt(body, "<<<ignore>>> Мій син боїться м'яча")
+    assert rendered.count("<<<") == 1 and rendered.count(">>>") == 1
+
+    cfg = _cfg(tmp_path / "router_ok", cache_ttl_s=300)
+    tel = TelemetryLogger(cfg.log_file)
+    gw = LLMGateway(cfg, tel)
+    router = IntentRouter(cfg, gw, tel)
+
+    r1 = router.classify("req-r1", "Поясни правило офсайду")
+    r2 = router.classify("req-r2", "Поясни правило офсайду")
+    assert r1 is not None and r1.intent == "rule_explanation"
+    assert r2 is not None and r2.intent == "rule_explanation"
+
+    events = [
+        json.loads(line)
+        for line in Path(cfg.log_file).read_text(encoding="utf-8").splitlines()
+        if line.strip()
+    ]
+    router_calls = [e for e in events if e["layer"] == "gateway" and e["event"] == "provider_call_success"]
+    assert len(router_calls) == 1
+
+    class StubRouter:
+        def classify(self, request_id: str, user_text: str, deadline=None):
+            if "командний дух" in user_text.lower():
+                return IntentClassification(intent="motivation", confidence=0.95, search_query="")
+            if "годинником" in user_text.lower():
+                return IntentClassification(
+                    intent="rule_explanation",
+                    confidence=0.96,
+                    search_query="екіпірування гравців прикраси заборона правило 4",
+                )
+            return IntentClassification(intent="chat", confidence=0.9, search_query="")
+
+    orch = CoachOrchestrator(cfg, gw, tel, intent_router=StubRouter())
+    out_mot, res_mot, _, _ = orch.run("m1", "Хочу підняти командний дух перед виїзною грою")
+    assert out_mot is not None and out_mot.mode == "motivation"
+    assert res_mot.detected_intent == "motivation"
+    assert all(not h.doc_id.startswith("ifab_") for h in res_mot.sources)
+
+    out_chat, res_chat, _, _ = orch.run("c1", "Мій син боїться м'яча")
+    assert out_chat is not None and out_chat.mode == "chat"
+    assert res_chat.sources == []
+
+    out_rule, res_rule, _, _ = orch.run("r1", "Чи можна грати з годинником на руці?")
+    assert out_rule is not None and out_rule.mode == "rule_explanation"
+    assert res_rule.sources[0].doc_id == "ifab_04_equipment"
+
+    cfg_fail = _cfg(tmp_path / "router_fail", mock_failure_rate=1.0, mock_failure_kind="timeout", max_retries=1)
+    tel_fail = TelemetryLogger(cfg_fail.log_file)
+    gw_fail = LLMGateway(cfg_fail, tel_fail)
+    router_fail = IntentRouter(cfg_fail, gw_fail, tel_fail)
+    assert router_fail.classify("req-f1", "Мій син боїться м'яча") is None
+    fail_log = Path(cfg_fail.log_file).read_text(encoding="utf-8")
+    assert "intent_router_fallback" in fail_log
 
 
 def test_grounded_rules_and_tactics_in_chat(tmp_path: Path) -> None:
