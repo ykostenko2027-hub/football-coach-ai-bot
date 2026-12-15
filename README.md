@@ -6,13 +6,15 @@ AI-асистент для футболістів-аматорів: генера
 
 ## 📂 Структура проєкту
 
-* [`app/`](app/) — серверна частина (FastAPI): контролер, сервіс, оркестрація, шлюз, провайдери (`mock` / заготовка реального), SQLite-сховище, телеметрія.
-* [`tests/`](tests/) — автотести каркаса (`pytest`).
+* [`app/`](app/) — серверна частина (FastAPI + aiogram 3): контролер, сервіс, оркестрація, гібридний RAG (17 правил IFAB + `gemini-embedding-001`), шлюз, провайдери (`mock` / `recorded` / `gemini`), новини, SQLite-сховище, телеметрія.
+* [`tests/`](tests/) — автотести (`pytest`) та реальні записи `tests/recordings/coach/`.
 * [`docs/passport.md`](docs/passport.md) — паспорт проєкту.
 * [`docs/architecture.md`](docs/architecture.md), [`docs/api.md`](docs/api.md), [`docs/adr.md`](docs/adr.md) — архітектура, контракти й рішення (ADR).
+* [`docs/measurements.md`](docs/measurements.md) — реальні вимірювання Gemini, порівняння `v1 → v2` та оцінка RAG.
 * [`docs/ui-states.md`](docs/ui-states.md), [`docs/reliability.md`](docs/reliability.md) — стани інтерфейсу (ПР17) та карта надійності, кешування й збоїв (ПР18).
 * [`docs/backlog.md`](docs/backlog.md) — план розробки (ПР14–ПР20).
-* [`eval/cases.json`](eval/cases.json) — набір прикладів для оцінювання.
+* [`eval/cases.json`](eval/cases.json) — 18 прикладів для оцінювання + `eval/rag_eval.py` (24 запити).
+* [`Dockerfile`](Dockerfile), [`docker-compose.yml`](docker-compose.yml) — контейнеризація API та Telegram-бота (ПР20).
 
 ---
 
@@ -38,6 +40,21 @@ AI-асистент для футболістів-аматорів: генера
 
 ---
 
+## 🐳 Запуск у Docker
+
+1. Переконайтеся, що створено `.env` (`copy .env.example .env`).
+2. Запустіть лише веб-чат та API (працює навіть без `TELEGRAM_BOT_TOKEN` у режимі `mock`):
+   ```powershell
+   docker compose up -d --build api
+   ```
+3. Або запустіть разом API + Telegram-бота (потрібен `TELEGRAM_BOT_TOKEN` у `.env`):
+   ```powershell
+   docker compose up -d --build
+   ```
+   Перевірка стану: `http://127.0.0.1:8000/api/health`. Зупинка: `docker compose down`.
+
+---
+
 ## 🧪 Запуск тестів
 
 ```powershell
@@ -53,7 +70,7 @@ python -m pytest -v
 | `LLM_PROVIDER` | Що відбувається |
 | :-- | :-- |
 | `mock` | Заготовлені відповіді, без ключа й мережі. |
-| `gemini` | Справжня модель, потрібен `LLM_API_KEY`. |
+| `gemini` | Справжня модель (`gemini-3.5-flash-lite` за замовчуванням), потрібен `LLM_API_KEY`. |
 | `recorded` | Відповіді з `tests/recordings/coach/` (`RECORD_MODE=replay`) або запис нових (`record`). |
 
 ## 📊 Прогін набору прикладів та аналіз журналу

@@ -24,7 +24,7 @@ def _detect_version() -> str:
 
 class Settings(BaseModel):
     llm_provider: Literal["mock", "recorded", "gemini", "openai_compat"] = "mock"
-    llm_model: str = Field(default="gemini-1.5-flash", min_length=1)
+    llm_model: str = Field(default="gemini-3.5-flash-lite", min_length=1)
     llm_api_key: str = ""
     llm_base_url: str = "https://generativelanguage.googleapis.com/v1beta/openai/"
     llm_timeout_s: float = Field(default=8.0, gt=0)
@@ -69,7 +69,7 @@ def load_settings() -> Settings:
     load_dotenv(override=False)
     return Settings(
         llm_provider=os.getenv("LLM_PROVIDER", "mock").strip().lower(),
-        llm_model=os.getenv("LLM_MODEL", "gemini-1.5-flash").strip(),
+        llm_model=os.getenv("LLM_MODEL", "gemini-3.5-flash-lite").strip(),
         llm_api_key=os.getenv("LLM_API_KEY", "").strip(),
         llm_base_url=os.getenv(
             "LLM_BASE_URL",

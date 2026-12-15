@@ -4,9 +4,9 @@
 
 | Залежність | Спосіб відмови | Як код дізнається | Що робить система | Що бачить людина | Вид помилки / Статус | Як відтворити |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
-| **Провайдер LLM** | Таймаут мережі / довга генерація | `APITimeoutError` / дедлайн | До `MAX_RETRIES=2` спроб з backoff; далі `fallback` або відмова | Повідомлення про перевантаження + кнопка повтору (або резервний план) | `timeout` (`504`, `retryable=true`) | `MOCK_FAILURE_RATE=1.0` `MOCK_FAILURE_KIND=timeout` |
+| **Провайдер LLM** | Таймаут мережі / довга генерація | `APITimeoutError` / дедлайн | До `MAX_RETRIES=3` спроб з backoff; далі `fallback` або відмова | Повідомлення про перевантаження + кнопка повтору (або резервний план) | `timeout` (`504`, `retryable=true`) | `MOCK_FAILURE_RATE=1.0` `MOCK_FAILURE_KIND=timeout` |
 | **Провайдер LLM** | Ліміт частоти (429) | `RateLimitError` | Повтор з урахуванням `Retry-After` і дедлайну; рахує запобіжник | «Спробуйте за хвилину» + кнопка повтору | `rate_limit` (`429`, `retryable=true`) | `MOCK_FAILURE_KIND=rate_limit` |
-| **Провайдер LLM** | Падіння 5xx / обрив потоку | `APIConnectionError` / `InternalServerError` | Повтор до `MAX_RETRIES`; після `BREAKER_THRESHOLD=3` розмикає запобіжник | Контрольована помилка або резервний план (`provider_kind=fallback`) | `provider_unavailable` / `breaker_open` (`503`, `retryable=true`) | `MOCK_FAILURE_KIND=unavailable` |
+| **Провайдер LLM** | Падіння 5xx / обрив потоку | `APIConnectionError` / `InternalServerError` | Повтор до `MAX_RETRIES=3`; після `BREAKER_THRESHOLD=5` невдалих запитів розмикає запобіжник | Контрольована помилка або резервний план (`provider_kind=fallback`) | `provider_unavailable` / `breaker_open` (`503`, `retryable=true`) | `MOCK_FAILURE_KIND=unavailable` |
 | **Провайдер LLM** | Невірний ключ / відхилений запит | `AuthenticationError` / `BadRequestError` | **Не** повторює, **не** розмикає запобіжник | Повідомлення про помилку налаштування без кнопки повтору | `auth` (`401`), `bad_request` (`400`), `retryable=false` | `MOCK_FAILURE_KIND=auth` |
 | **Провайдер LLM** | Вчасна, але невалідна структура | `ValidationError` / `validate_output` | 1 повтор в оркестрації з текстом помилки; запобіжник не рахує | «Спробуйте переформулювати запит» | `invalid_output` (`502`, `retryable=false`) | `MOCK_FAILURE_KIND=invalid_json` |
 | **Власні ліміти** | Флуд клієнта / вичерпано бюджет | `ClientRateLimiter` / `BudgetTracker` | Відхиляє до виклику моделі з `Retry-After` (для клієнта) | Повідомлення про ліміт запитів або денний бюджет | `client_rate_limit` (`429`), `budget` (`429`, `retryable=false`) | `RATE_LIMIT_PER_MIN=2` або `BUDGET_DAILY_USD=0.0001` |
@@ -17,9 +17,9 @@
 ## 2. Таймаути, повтори, ліміти та запобіжник
 
 * **Таймаути**: `CONNECT_TIMEOUT_S=3.0` с, `LLM_TIMEOUT_S=8.0` с на спробу (встановлено в `httpx.Timeout` клієнта OpenAI з `max_retries=0`), спільний дедлайн запиту `TOTAL_DEADLINE_S=15.0` с. Кожна спроба отримує залишок `min(timeout_s, deadline - now)`.
-* **Межа спроб**: Шлюз робить до `MAX_RETRIES=2` спроб лише для `retryable=True`; оркестрація робить максимум 1 повтор при `invalid_output`. У найгіршому разі на одне натискання — не більше $2 \times 2 = 4$ звертань.
-* **Ліміти**: Безкоштовний рівень Gemini Free Tier дозволяє 15 RPM / 1500 RPD; наш `RATE_LIMIT_PER_MIN=20` на клієнта, семафор `MAX_CONCURRENCY=5` та `BUDGET_DAILY_USD=1.0` захищають квоту.
-* **Запобіжник (`CircuitBreaker`)**: Рахує лише збої доступності (`timeout`, `rate_limit`, `unavailable`, `mid_stream_error`). Поріг — `BREAKER_THRESHOLD=3`, час відновлення — `BREAKER_COOLDOWN_S=30` с. Стан (`closed | open | half_open`) видно в `/api/health` і в журналі (`WARNING`).
+* **Межа спроб**: Шлюз робить до `MAX_RETRIES=3` спроб лише для `retryable=True`; оркестрація робить максимум 1 повтор при `invalid_output`. У найгіршому разі на одне натискання — не більше $3 \times 2 = 6$ звертань.
+* **Ліміти**: `RATE_LIMIT_PER_MIN=20` на клієнта, семафор `MAX_CONCURRENCY=5` та `BUDGET_DAILY_USD=1.0` захищають квоту (включно з AI-перекладом новин через спільний `LLMGateway`).
+* **Запобіжник (`CircuitBreaker`)**: Рахує лише повністю невдалі запити доступності (`timeout`, `rate_limit`, `unavailable`, `mid_stream_error`), не накручуючись на проміжних повторах. Поріг — `BREAKER_THRESHOLD=5`, час відновлення — `BREAKER_COOLDOWN_S=15` с. Стан (`closed | open | half_open`) видно в `/api/health` і в журналі (`WARNING`).
 
 ---
 

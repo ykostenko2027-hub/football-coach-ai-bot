@@ -10,10 +10,10 @@
   "status": "ok",
   "version": "628fc8a",
   "provider": "mock",
-  "model": "gemini-1.5-flash",
+  "model": "gemini-3.5-flash-lite",
   "mode": "mock",
   "storage": "ok",
-  "extra": { "ifab_index": "not_loaded" },
+  "extra": { "ifab_index": "loaded", "kb_docs": "29" },
   "uptime_s": 12
 }
 ```
@@ -40,7 +40,7 @@
   "system_message": null,
   "blocked_by_guardrail": false,
   "provider": "mock",
-  "model": "gemini-1.5-flash",
+  "model": "gemini-3.5-flash-lite",
   "latency_ms": 4
 }
 ```

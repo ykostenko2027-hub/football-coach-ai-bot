@@ -68,7 +68,7 @@ UI_HTML = """<!DOCTYPE html>
     </div>
   </div>
   <footer>
-    <label for="inp" id="inp-label">Твій запит до тренера (10–500 символів):</label>
+    <label for="inp" id="inp-label">Твій запит до тренера (2–1000 символів):</label>
     <div class="input-row">
       <input type="text" id="inp" aria-describedby="field-err" placeholder="Наприклад: Маю м'яч, стіну і 15 хвилин..." autocomplete="off">
       <button id="send" class="primary">Надіслати</button>
@@ -76,7 +76,7 @@ UI_HTML = """<!DOCTYPE html>
     <div id="field-err" role="alert"></div>
   </footer>
 <script>
-let uiCfg = { min_length: 10, max_length: 500 };
+let uiCfg = { min_length: 2, max_length: 1000 };
 
 function esc(s) {
   const d = document.createElement('div');

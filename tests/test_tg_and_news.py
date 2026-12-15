@@ -163,7 +163,7 @@ def test_telegram_keyboards_and_html_escaping(tmp_path: Path) -> None:
         status="ok",
         output=CoachStructuredOutput(mode="chat", answer="<script>alert(1)</script> Вемблі"),
         provider="mock",
-        model="gemini-1.5-flash",
+        model="gemini-3.5-flash-lite",
         latency_ms=5,
     )
     rendered = format_coach_reply(resp)
