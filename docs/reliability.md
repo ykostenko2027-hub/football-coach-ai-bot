@@ -19,7 +19,7 @@
 
 * **Неблокуюча обробка**: усі маршрути FastAPI (`app/main.py`) оголошені як синхронні `def` (виконуються у threadpool Starlette/AnyIO без блокування event loop), а в Telegram-боті (`app/bot/handlers.py`) усі виклики сервісів винесено в `asyncio.to_thread(...)`. Це гарантує миттєву відповідь `/api/health` під час генерації LLM і реальну роботу семафора `MAX_CONCURRENCY=5`.
 * **Потокобезпека та межі пам'яті**: `BudgetTracker` (атомарний запис через `os.replace` під `Lock`), `CircuitBreaker`, `ClientRateLimiter` (з очищенням неактивних клієнтів), `TTLCache` (`OrderedDict`, ліміт 512 записів) і кеш ідемпотентності `CoachService._idempotency` (`OrderedDict`, ліміт 500 записів) захищені `threading.Lock` і не мають витоків пам'яті.
-* **Таймаути**: `CONNECT_TIMEOUT_S=3.0` с, `LLM_TIMEOUT_S=8.0` с на спробу (`httpx.Timeout`, `max_retries=0`), спільний дедлайн запиту `TOTAL_DEADLINE_S=15.0` с.
+* **Таймаути**: `CONNECT_TIMEOUT_S=3.0` с, `LLM_TIMEOUT_S=15.0` с на спробу (`httpx.Timeout`, `max_retries=0`), спільний дедлайн запиту `TOTAL_DEADLINE_S=25.0` с.
 * **Межа спроб**: єдиний метод `LLMGateway._execute(...)` робить до `MAX_RETRIES=3` спроб для генерації та до `2` спроб для ембедінгів лише при `retryable=True`; оркестрація робить максимум 1 повтор при `invalid_output`.
 * **Ізольовані запобіжники**: `breaker` (для генерації чату/новин) і `embed_breaker` (для `gemini-embedding-001`) працюють незалежно — збій ембедінгів не зупиняє генерацію відповідей тренера. Обидва стани видно у `/api/health` (`breaker` та `extra.embed_breaker`), а `HEAD /api/health` повертає `503` при `status == "degraded"`.
 

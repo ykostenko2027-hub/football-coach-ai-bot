@@ -1,20 +1,22 @@
 # Кишеньковий футбольний тренер та експерт (Pocket Football Coach)
 
-AI-асистент для футболістів-аматорів: генерація персональних тренувань під наявний інвентар, розбір правил IFAB та налаштування на гру.
+AI-асистент для футболістів-аматорів: генерація персональних тренувань під наявний інвентар, розбір усіх 17 правил IFAB, налаштування на гру та кураторство футбольних новин.
 
 ---
 
 ## 📂 Структура проєкту
 
-* [`app/`](app/) — серверна частина (FastAPI + aiogram 3): контролер, сервіс, оркестрація, гібридний RAG (17 правил IFAB + `gemini-embedding-001`), шлюз, провайдери (`mock` / `recorded` / `gemini`), новини, SQLite-сховище, телеметрія.
-* [`tests/`](tests/) — автотести (`pytest`) та реальні записи `tests/recordings/coach/`.
-* [`docs/passport.md`](docs/passport.md) — паспорт проєкту.
-* [`docs/architecture.md`](docs/architecture.md), [`docs/api.md`](docs/api.md), [`docs/adr.md`](docs/adr.md) — архітектура, контракти й рішення (ADR).
-* [`docs/measurements.md`](docs/measurements.md) — реальні вимірювання Gemini, порівняння `v1 → v2` та оцінка RAG.
-* [`docs/ui-states.md`](docs/ui-states.md), [`docs/reliability.md`](docs/reliability.md) — стани інтерфейсу (ПР17) та карта надійності, кешування й збоїв (ПР18).
-* [`docs/backlog.md`](docs/backlog.md) — план розробки (ПР14–ПР20).
-* [`eval/cases.json`](eval/cases.json) — 18 прикладів для оцінювання + `eval/rag_eval.py` (24 запити).
-* [`Dockerfile`](Dockerfile), [`docker-compose.yml`](docker-compose.yml) — контейнеризація API та Telegram-бота (ПР20).
+* [`app/`](app/) — модульна серверна частина (FastAPI + aiogram 3):
+  * [`app/coach/`](app/coach/) — оркестрація AI (`orchestrator.py`, перевірка `TTLCache` до RAG), guardrails гострих травм, заборони лікаря й prompt injection (`guardrails.py`), версіоновані промпти (`prompts.py`), валідатори балансу часу, `>= 2` вправ і IFAB (`validators.py`).
+  * [`app/rag/`](app/rag/) — гібридний RAG (29 документів, усі 17 правил IFAB, BM25 + `gemini-embedding-001` у SQLite, RAG-уточнення наміру, явна деградація `lexical_degraded`).
+  * [`app/news/`](app/news/) — RSS/HTML-парсер (`parser.py`), SQLite-фільтри та джерела (`storage.py`), AI-переклад і дайджест через `LLMGateway` (`service.py`).
+  * [`app/bot/`](app/bot/) — Telegram-інтерфейс (`keyboards.py`, `formatters.py`, `handlers.py` з `asyncio.to_thread` і rate-limit на новини).
+  * [`app/gateway.py`](app/gateway.py), [`app/embeddings.py`](app/embeddings.py), [`app/providers/`](app/providers/) — єдиний шлюз без дублювання (`_execute`) для чату, новин, ембедінгів і судді (`mock` / `recorded` / `gemini`), із потокобезпечним атомарним бюджетом, повторами, семафором та ізольованими `breaker` / `embed_breaker`.
+  * [`app/main.py`](app/main.py), [`app/static/index.html`](app/static/index.html), [`app/service.py`](app/service.py) — неблокуючі `def`-маршрути FastAPI, винесений статичний веб-чат `/`, `ClientRateLimiter` (з `X-Forwarded-For`), реальний `GET`/`HEAD /api/health` (`503` при деградації).
+* [`tests/`](tests/) — автотести (`pytest`, **90+ тестів**) та **19 реальних записів** `tests/recordings/coach/` із офлайн-перевіркою змісту всіх 21 кейсів.
+* [`eval/`](eval/) — 21 eval-кейс ([`cases.json`](eval/cases.json) із `ifab_law_equals` і `drills >= 2`), прогін зі збереженням повних відповідей ([`run.py`](eval/run.py)), незалежний калібрований LLM-as-a-Judge ([`judge.py`](eval/judge.py)), 68-кейсовий RAG-бенчмарк ([`rag_eval.py`](eval/rag_eval.py): 24 `core` + 24 `independent` + 20 `holdout`) та аналіз логів ([`analyze.py`](eval/analyze.py)).
+* [`docs/`](docs/) — [`passport.md`](docs/passport.md), [`architecture.md`](docs/architecture.md), [`api.md`](docs/api.md), [`adr.md`](docs/adr.md), [`measurements.md`](docs/measurements.md), [`ui-states.md`](docs/ui-states.md), [`reliability.md`](docs/reliability.md), [`backlog.md`](docs/backlog.md).
+* [`Dockerfile`](Dockerfile) (non-root `appuser` + `HEALTHCHECK`), [`docker-compose.yml`](docker-compose.yml), [`render.yaml`](render.yaml) — локальний контейнер і хмарний Blueprint-деплой на Render.com.
 
 ---
 
@@ -28,15 +30,15 @@ AI-асистент для футболістів-аматорів: генера
    ```powershell
    pip install -r requirements.txt
    ```
-3. Запустіть Telegram-бота (потрібен `TELEGRAM_BOT_TOKEN` у `.env` від `@BotFather`):
-   ```powershell
-   python run_bot.py
-   ```
-4. Або запустіть веб-сервер (API + веб-чат):
+3. Запустіть веб-сервер (API + веб-чат):
    ```powershell
    uvicorn app.main:app --reload
    ```
-   Відкрийте у браузері: `http://127.0.0.1:8000` (або перевірте `http://127.0.0.1:8000/api/health`).
+   Відкрийте у браузері: `http://127.0.0.1:8000` (перевірка стану: `http://127.0.0.1:8000/api/health`).
+4. Або запустіть Telegram-бота (потрібен `TELEGRAM_BOT_TOKEN` у `.env` від `@BotFather`):
+   ```powershell
+   python run_bot.py
+   ```
 
 ---
 
@@ -55,13 +57,28 @@ AI-асистент для футболістів-аматорів: генера
 
 ---
 
+## ☁️ Хмарний деплой (Render.com)
+
+Репозиторій містить готовий Blueprint [`render.yaml`](render.yaml) для безкоштовного деплою (`plan: free`, `runtime: docker`, `healthCheckPath: /api/health`):
+
+1. Запуште актуальний стан гілки `main` на GitHub.
+2. У кабінеті [Render.com](https://dashboard.render.com/) натисніть **New → Blueprint** і виберіть цей GitHub-репозиторій.
+3. Render автоматично підхопить `render.yaml` і попросить ввести секретну змінну **`LLM_API_KEY`** (ваш ключ Gemini API).
+4. Натисніть **Apply** — після збірки образу сервіс буде доступний за публічним HTTPS-адресою виду `https://pocket-football-coach.onrender.com`:
+   - Веб-чат: `https://<your-service>.onrender.com/`
+   - Healthcheck: `https://<your-service>.onrender.com/api/health` (`GET` повертає JSON зі статусом `ok`, `HEAD` повертає `200` або `503` при деградації)
+
+> **Примітка для Free Tier:** після 15 хв бездіяльності Render присипляє контейнер (холодний старт триває ~30–50 с). База знань (`29` документів і `29` векторів) та список джерел новин ініціалізуються автоматично з коду при кожному старті.
+
+---
+
 ## 🧪 Запуск тестів
 
 ```powershell
 python -m pytest -v
 ```
 
-Тести не ходять у мережу. Живий тест: `$env:LIVE_TESTS="1"; python -m pytest -k live`.
+Усі офлайн-тести (включно з повним відтворенням 21/21 кейсів із `tests/recordings/coach/`) не потребують мережі й API-ключа. Живий тест: `$env:LIVE_TESTS="1"; python -m pytest -k live`.
 
 ---
 
@@ -69,14 +86,24 @@ python -m pytest -v
 
 | `LLM_PROVIDER` | Що відбувається |
 | :-- | :-- |
-| `mock` | Заготовлені відповіді, без ключа й мережі. |
-| `gemini` | Справжня модель (`gemini-3.5-flash-lite` за замовчуванням), потрібен `LLM_API_KEY`. |
-| `recorded` | Відповіді з `tests/recordings/coach/` (`RECORD_MODE=replay`) або запис нових (`record`). |
+| `mock` | Детерміновані відповіді й ембедінги без ключа й мережі. |
+| `gemini` | Справжня модель (`gemini-3.5-flash-lite` / `gemini-3.1-flash-lite` + `gemini-embedding-001`), потрібен `LLM_API_KEY`. |
+| `recorded` | Відтворення реальних записів із `tests/recordings/coach/` (`RECORD_MODE=replay`) або запис нових (`record`). |
 
-## 📊 Прогін набору прикладів та аналіз журналу
+---
+
+## 📊 Оцінювання якості, незалежний LLM-суддя та аналіз журналу
 
 ```powershell
-python -m eval.run --k 3
-python -m eval.analyze --log logs/app.log
+# Живий прогін 21 кейсу ×2 зі збереженням усіх повних відповідей
+python -m eval.run --k 2 --delay 3.5 --label v3-check --log-file logs/eval-v3.log
+
+# Незалежний LLM-as-a-Judge на іншій моделі + 3 негативні калібрувальні дефекти
+python -m eval.judge --run eval/runs/v3-gemini-3.5-flash-lite-replay.json --model gemini-3.1-flash-lite --all-attempts --calibrate
+
+# Бенчмарк RAG на 68 запитах (24 core + 24 independent + 20 holdout)
+python -m eval.rag_eval --live
+
+# Аналіз затримок (gateway + embeddings), повторів і витрат
+python -m eval.analyze --log logs/eval-v3.log
 ```
-Результат прогону — `eval/runs/<мітка>.json` зі зведенням за видами.

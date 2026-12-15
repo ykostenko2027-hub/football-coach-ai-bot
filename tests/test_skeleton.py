@@ -120,3 +120,19 @@ def test_provider_failure_returns_controlled_error(
 def test_settings_fail_fast_without_api_key(tmp_path: Path) -> None:
     with pytest.raises(ValueError, match="LLM_API_KEY"):
         _make_settings(tmp_path, llm_provider="gemini", llm_api_key="")
+
+
+def test_cloud_deployment_config_and_head_health(tmp_path: Path) -> None:
+    client = TestClient(create_app(settings=_make_settings(tmp_path)))
+    assert client.head("/api/health").status_code == 200
+    assert client.get("/").status_code == 200
+
+    root = Path(__file__).resolve().parent.parent
+    dockerfile = (root / "Dockerfile").read_text(encoding="utf-8")
+    render_yaml = (root / "render.yaml").read_text(encoding="utf-8")
+    assert "${PORT:-8000}" in dockerfile
+    assert "USER appuser" in dockerfile
+    assert "HEALTHCHECK" in dockerfile
+    assert (root / "app" / "static" / "index.html").exists()
+    assert "healthCheckPath: /api/health" in render_yaml
+    assert "LLM_API_KEY" in render_yaml and "sync: false" in render_yaml

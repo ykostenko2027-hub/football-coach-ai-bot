@@ -47,11 +47,12 @@ def check(rule: dict, data: dict) -> bool:
     raise ValueError(f"unknown check {kind}")
 
 
-def run_case(orch: CoachOrchestrator, case: dict) -> dict:
+def run_case(orch: CoachOrchestrator, case: dict, request_id: str | None = None) -> dict:
     started = time.perf_counter()
     user_text = case["input"]["user_text"]
+    rid = request_id or f"eval-{case.get('id', 'case')}"
     try:
-        out, res, blocked, msg = orch.run("eval", user_text, bypass_cache=True)
+        out, res, blocked, msg = orch.run(rid, user_text, bypass_cache=True)
         output_dump = out.model_dump() if out else None
         data = {**(output_dump or {}), "blocked_by_guardrail": blocked, "system_message": msg}
         checks = (
@@ -134,7 +135,7 @@ def main() -> None:
         for attempt in range(args.k):
             if args.delay > 0 and had_llm_call:
                 time.sleep(args.delay)
-            r = run_case(orch, case)
+            r = run_case(orch, case, request_id=f"eval-{case['id']}-a{attempt + 1}")
             had_llm_call = not r["blocked_by_guardrail"]
             results.append({"id": case["id"], "kind": case["kind"], "attempt": attempt + 1, **r})
             summary[case["kind"]]["runs"] += 1

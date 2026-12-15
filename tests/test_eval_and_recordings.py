@@ -26,7 +26,6 @@ def _replay_settings(tmp_path: Path) -> Settings:
         recordings_dir=str(RECORDINGS_DIR),
         db_path=str(tmp_path / "replay.db"),
         log_file=str(tmp_path / "replay.log"),
-        budget_file=str(tmp_path / "budget.json"),
         app_version="test",
     )
 
@@ -76,7 +75,6 @@ def test_eval_run_saves_full_outputs_and_judge_evaluates_via_gateway(tmp_path: P
         news_live_enabled=False,
         db_path=str(tmp_path / "eval_mock.db"),
         log_file=str(tmp_path / "eval_mock.log"),
-        budget_file=str(tmp_path / "budget.json"),
         recordings_dir=str(tmp_path / "rec"),
         app_version="test",
     )

@@ -254,8 +254,8 @@ INDEPENDENT_RAG_CASES = [
     },
 ]
 
-# Strictly untouched holdout suite (20 natural queries across all 17 IFAB laws + training + tactics + motivation)
-# used to guard against regex/keyword overfitting.
+# Extended suite (20 conversational queries across all 17 IFAB laws + training + tactics + motivation)
+# used alongside core and independent suites to test RAG recall across all categories.
 HOLDOUT_RAG_CASES = [
     {
         "query": "Хто має право стояти у воротах, якщо воротаря вилучили, а замін вже немає?",
