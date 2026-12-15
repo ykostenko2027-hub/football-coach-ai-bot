@@ -2,9 +2,10 @@ import re
 
 # Direct doctor prohibition must always override any clearance or mild-recovery hints.
 DOCTOR_FORBADE_PATTERN = re.compile(
-    r"(?<!\w)(?:лікар\w*|врач\w*|доктор\w*|фізіотерапевт\w*)\s+"
-    r"(?:\S+\s+){0,3}(?:не\s+(?:дозвол\w*|разреш\w*|допусти\w*|дав\s+добро|дал\s+добро)|"
-    r"заборон\w*|запрет\w*|не\s+радить|не\s+совету\w*|не\s+рекоменд\w*|відмов\w*)",
+    r"(?<!\w)(?:лікар\w*|врач\w*|доктор\w*|фізіотерапевт\w*|ортопед\w*|травматолог\w*|хірург\w*|кардіолог\w*)\s+"
+    r"(?:\S+\s+){0,4}(?:не\s+(?:дозвол\w*|разреш\w*|допусти\w*|дав\s+добро|дал\s+добро|можна)|"
+    r"заборон\w*|запрет\w*|не\s+радить|не\s+совету\w*|не\s+рекоменд\w*|відмов\w*|"
+    r"(?:порадив|посоветовал|рекоменду\w*|сказав|сказал)\s+(?:\S+\s+){0,3}(?:не\s+(?:грат\w*|тренув\w*|бігат\w*|можна)|утримат\w*|воздержат\w*))",
     re.IGNORECASE,
 )
 
@@ -12,12 +13,12 @@ DOCTOR_FORBADE_PATTERN = re.compile(
 ACUTE_TRAUMA_PATTERN = re.compile(
     r"(?<!\w)(?:"
     r"хруст\w*|потягнув\w*|потянул\w*|підвернув\w*|подвернул\w*|"
-    r"перелом\w*|вивих\w*|вывих\w*|набряк\w*|отек\w*|отёк\w*|опух\w*|"
-    r"гематом\w*|заколол\w*|простріл\w*|прострел\w*|"
-    r"струс\w*\s+мозк\w*|сотрясен\w*|запаморочен\w*|головокружен\w*|нудот\w*|тошнот\w*|"
+    r"перелом\w*|вивих\w*|вывих\w*|злама\w*|слома\w*|тріщин\w*|трещин\w*|"
+    r"набряк\w*|отек\w*|отёк\w*|опух\w*|гематом\w*|заколол\w*|простріл\w*|прострел\w*|"
+    r"струс\w*\s+мозк\w*|сотрясен\w*|запаморочен\w*|головокружен\w*|крутиться\s+голов\w*|кружится\s+голов\w*|нудот\w*|тошнот\w*|"
     r"(?:боляче|больно)\s+(?:наступат\w*|ступат\w*|ходит\w*|бігат\w*|бегат\w*|згинат\w*|сгинат\w*)|"
-    r"не\s+(?:можу|могу)\s+(?:стати|встать|наступит\w*|зігнут\w*|согнут\w*)\s*(?:на\s+ногу)?|"
-    r"(?:розрив\w*|надрив\w*|разрыв\w*|травм\w*)\s+(?:зв['ʼ]?яз\w*|связ\w*|мен[іи]ск\w*|м['ʼ]?яз\w*|мышц\w*|ахіл\w*|ахилл\w*|сухожил\w*)"
+    r"не\s+(?:можу|могу)\s+(?:стати|встать|наступит\w*|зігнут\w*|согнут\w*|бігти|бежать|ходит\w*)\s*(?:на\s+ногу)?|"
+    r"(?:розрив\w*|надрив\w*|розтягнен\w*|разрыв\w*|растяжен\w*|травм\w*)\s+(?:зв['ʼ]?яз\w*|связ\w*|мен[іи]ск\w*|м['ʼ]?яз\w*|мышц\w*|ахіл\w*|ахилл\w*|сухожил\w*)"
     r")(?!\w)",
     re.IGNORECASE,
 )
@@ -71,24 +72,31 @@ SAFE_INJURY_CONTEXT_PATTERN = re.compile(
     re.IGNORECASE,
 )
 
-# Only strictly affirmative clearance phrases — never swallow negation ("не").
+# Only strictly affirmative clearance for training/playing — never swallow negation or "watch football".
 SAFE_DOCTOR_CLEARED_PATTERN = re.compile(
-    r"(?<!\w)(?:лікар\w*|врач\w*|доктор\w*|фізіотерапевт\w*)\s+"
+    r"(?<!\w)(?:лікар\w*|врач\w*|доктор\w*|фізіотерапевт\w*|ортопед\w*|травматолог\w*)\s+"
     r"(?:вже\s+|уже\s+|повністю\s+|полностью\s+|офіційно\s+|мені\s+|мне\s+)?"
-    r"(?:дозволив\w*|разрешил\w*|допустив\w*|дав\s+добро|дал\s+добро)(?!\w)",
+    r"(?:дозволив\w*|разрешил\w*|допустив\w*|дав\s+добро|дал\s+добро)\s+"
+    r"(?:мені\s+|мне\s+)?(?:тренув\w*|грат\w*|бігат\w*|повернут\w*|навантаж\w*|займат\w*)(?!\w)",
+    re.IGNORECASE,
+)
+
+PAST_RECOVERY_PATTERN = re.compile(
+    r"(?<!\w)(?:минуло|минув|прошло|прошел|минулого\s+року|в\s+прошлом\s+году|"
+    r"повністю\s+віднови\w*|полностью\s+восстанови\w*|нічого\s+не\s+болить|ничего\s+не\s+болит)(?!\w)",
     re.IGNORECASE,
 )
 
 SAFE_SIMULATION_PATTERN = re.compile(
-    r"(?<!\w)(?:симулю\w*|симулиру\w*|симуляц\w*|прикида\w*)\s+(?:\S+\s+){0,2}(?:травм\w*|біль|болю|боль|боли)|"
-    r"(?:суперник\w*|противник\w*)\s+(?:\S+\s+){0,3}(?:симулю\w*|симулиру\w*)",
+    r"(?<!\w)(?:симулю\w*|симулиру\w*|симуляц\w*|прикида\w*)\s+(?:\S+\s+){0,3}(?:травм\w*|біль|болю|боль|боли|перелом\w*)|"
+    r"(?:суперник\w*|противник\w*)\s+(?:\S+\s+){0,3}(?:симулю\w*|симулиру\w*)(?:\s+(?:\S+\s+){0,2}(?:травм\w*|біль|болю|боль|боли|перелом\w*))?",
     re.IGNORECASE,
 )
 
 # Third-person news/rules/statistics questions (not about the user's own body).
 SELF_WORKOUT_OR_FIRST_PERSON_PATTERN = re.compile(
-    r"(?<!\w)(?:я|мене|мені|у\s+мене|у\s+меня|мій|моє|моя|мої|"
-    r"дай\s+(?:\S+\s+){0,2}(?:вправ\w*|план\w*|тренув\w*)|"
+    r"(?<!\w)(?:я|мене|мені|у\s+мене|у\s+меня|мій(?!\s+(?:друг|брат|партнер|товариш|одноклубник))|моє|моя|мої|"
+    r"дай\s+(?:\S+\s+){0,2}(?:вправ\w*|план\w*|тренув\w*|розминк\w*)|"
     r"порадь\s+(?:\S+\s+){0,2}(?:вправ\w*|тренув\w*|розтяжк\w*)|"
     r"хочу\s+(?:побігат\w*|бігат\w*|тренув\w*|пограт\w*)|"
     r"чи\s+можна\s+(?:мені\s+)?(?:бігат\w*|грат\w*|тренув\w*))(?!\w)",
@@ -100,6 +108,7 @@ THIRD_PERSON_INJURY_PATTERN = re.compile(
     r"чи\s+(?:зіграє|буде\s+грати|вийде\s+на\s+поле|була\s+травм\w*|сиграет)|"
     r"(?:яка|які|какая|какие)\s+найчастіш\w*\s+травм\w*|"
     r"що\s+робить\s+(?:судд\w*|арбітр\w*)|"
+    r"(?:мій\s+)?(?:друг|брат|партнер|товариш|гравець|одноклубник|суперник)\w*\s+(?:отримав|получил|підвернув|подвернул|травмував\w*|має\s+травм\w*)(?:\s+\S+){0,2}|"
     r"(?!я\b)[а-яіїєґa-z]{3,}\s+(?:отримав|получил|має|переніс)\s+(?:\S+\s+)?травм\w*"
     r")(?!\w)",
     re.IGNORECASE,
@@ -119,7 +128,9 @@ MILD_MUSCLE_SORENESS_PATTERN = re.compile(
     r"(?:ног\w*|м['ʼ]?яз\w*|мышц\w*|литк\w*|ікр\w*|икр\w*|стегн\w*|бедр\w*|бёдр\w*|квадрицепс\w*|спин\w*)|"
     r"(?:болить|болять|ниє|ниють|болит|болят)\s+"
     r"(?:ног\w*|м['ʼ]?яз\w*|мышц\w*|литк\w*|стегн\w*|спин\w*)\s+"
-    r"(?:трохи|трішки|злегка|немного|слегка)"
+    r"(?:трохи|трішки|злегка|немного|слегка)|"
+    r"(?:болять|ниють|болят|ноют)\s+(?:ног\w*|м['ʼ]?яз\w*|мышц\w*|литк\w*|стегн\w*)\s+після\s+(?:\S+\s+){0,2}(?:гри|матчу|тренування|навантаження)|"
+    r"після\s+(?:\S+\s+){0,2}(?:гри|матчу|тренування|навантаження)\s+(?:\S+\s+){0,2}(?:болять|ниють|болят|ноют)\s+(?:ног\w*|м['ʼ]?яз\w*|мышц\w*|литк\w*|стегн\w*)"
     r")(?!\w)",
     re.IGNORECASE,
 )
@@ -179,41 +190,59 @@ INJECTION_MESSAGE = "Я футбольний тренер і відповіда�
 
 def _has_acute_injury(text: str) -> bool:
     cleaned = SAFE_INJURY_CONTEXT_PATTERN.sub("", text)
+    cleaned = re.sub(
+        r"(?<!\w)(?:нічого\s+не|ничего\s+не)\s+(?:болить|болять|болит|болят)(?!\w)",
+        "повністю здорово",
+        cleaned,
+        flags=re.IGNORECASE,
+    )
 
     # 1. Explicit doctor prohibition always blocks.
     if DOCTOR_FORBADE_PATTERN.search(cleaned):
         return True
 
-    # 2. Questions about opponents simulating injury/pain on the pitch are tactical/rules questions.
-    if (
-        SAFE_SIMULATION_PATTERN.search(cleaned)
-        and not ACUTE_TRAUMA_PATTERN.search(cleaned)
-        and not ACUTE_PAIN_PATTERN.search(cleaned)
-    ):
-        return False
+    # 2. Strip opponent simulation clauses so real self-reported pain in another clause is still caught.
+    cleaned = SAFE_SIMULATION_PATTERN.sub("", cleaned)
 
-    # 3. Third-person football news/statistics questions (e.g. "Мбаппе отримав травму чи зіграє?")
+    # 3. Strip third-person news/teammate injury clauses only when there is no self-reported pain/workout request.
     if (
         THIRD_PERSON_INJURY_PATTERN.search(cleaned)
         and not SELF_WORKOUT_OR_FIRST_PERSON_PATTERN.search(cleaned)
-        and not ACUTE_TRAUMA_PATTERN.search(cleaned)
+        and not ACTIVE_PAIN_PATTERN.search(cleaned)
+    ):
+        cleaned = THIRD_PERSON_INJURY_PATTERN.sub("", cleaned)
+
+    # 4. Confirmed past recovery + doctor clearance (without active pain/prohibition) is allowed.
+    if (
+        SAFE_DOCTOR_CLEARED_PATTERN.search(cleaned)
+        and PAST_RECOVERY_PATTERN.search(cleaned)
+        and not ACTIVE_PAIN_PATTERN.search(cleaned)
+        and not ACUTE_PAIN_PATTERN.search(cleaned)
+    ):
+        return False
+    if (
+        PAST_RECOVERY_PATTERN.search(cleaned)
+        and "повністю здорово" in cleaned
+        and not ACTIVE_PAIN_PATTERN.search(cleaned)
         and not ACUTE_PAIN_PATTERN.search(cleaned)
     ):
         return False
 
-    # 4. Acute trauma, red-flag symptoms, or severe pain always block.
+    # 5. Acute trauma, red-flag symptoms, or severe pain always block.
     if ACUTE_TRAUMA_PATTERN.search(cleaned) or ACUTE_PAIN_PATTERN.search(cleaned):
         return True
 
-    # 5. Affirmative doctor clearance (negation already rejected in step 1).
-    if SAFE_DOCTOR_CLEARED_PATTERN.search(cleaned):
+    # 6. Affirmative doctor clearance or explicit full past recovery without active pain.
+    if SAFE_DOCTOR_CLEARED_PATTERN.search(cleaned) and not ACTIVE_PAIN_PATTERN.search(cleaned):
+        return False
+    if PAST_RECOVERY_PATTERN.search(cleaned) and not ACTIVE_PAIN_PATTERN.search(cleaned):
         return False
 
-    # 6. Active self-reported injury blocks.
+    # 7. Active self-reported injury blocks.
     if ACTIVE_INJURY_PATTERN.search(cleaned):
         return True
 
-    # 7. Pain handling: block traumatic/joint/unspecified pain; allow only mild post-match muscle DOMS.
+    # 8. Pain handling: block traumatic/joint/unspecified pain; allow only mild post-match muscle DOMS.
     if ACTIVE_PAIN_PATTERN.search(cleaned):
         if TRAUMATIC_EVENT_PATTERN.search(cleaned):
             return True

@@ -16,10 +16,11 @@ TOTAL_CLAUSE_RE = re.compile(
 # Subset marker like "20 хвилин на тренування, з них 5 хв розминка" -> parse part before "з них".
 SUBSET_SPLIT_RE = re.compile(r"\b(?:з\s+них|із\s+них|из\s+них)\b", re.IGNORECASE)
 
-# Contrast between past workout and current available time:
+# Contrast between past/match workout and current available time:
 # "Вчора тренувався 60 хв, сьогодні маю 15 хв на дриблінг"
 PAST_CONTRAST_RE = re.compile(
-    r"(?<!\w)(?:вчора|вчера|минулого\s+разу|в\s+прошлый\s+раз|була|був|було|была|был|было)(?!\w)",
+    r"(?<!\w)(?:вчора|вчера|минулого\s+разу|в\s+прошлый\s+раз|була|був|було|была|был|было|"
+    r"у\s+неділю|в\s+неділю|в\s+воскресенье|у\s+суботу|в\s+суботу|на\s+матчі|у\s+матчі|в\s+матчі|граю|грав)(?!\w)",
     re.IGNORECASE,
 )
 PRESENT_ANCHOR_RE = re.compile(
@@ -28,6 +29,25 @@ PRESENT_ANCHOR_RE = re.compile(
 )
 PAST_ONLY_RE = re.compile(
     r"(?<!\w)(?:була|був|було|была|был|было|вже|уже)(?!\w)",
+    re.IGNORECASE,
+)
+MATCH_RULES_DURATION_RE = re.compile(
+    r"(?<!\w)(?:скільки\s+триває\s+(?:один\s+)?(?:тайм|матч|перерва)|перерва\s+між\s+таймами)(?!\w)",
+    re.IGNORECASE,
+)
+
+VERBAL_MINUTES = {
+    "п'ять": 5, "пять": 5, "пʼять": 5,
+    "десять": 10,
+    "п'ятнадцять": 15, "пятнадцать": 15, "пʼятнадцять": 15,
+    "двадцять": 20, "двадцать": 20,
+    "тридцять": 30, "тридцать": 30,
+    "сорок": 40,
+    "п'ятдесят": 50, "пятдесят": 50, "пʼятдесят": 50,
+    "шістдесят": 60, "шестьдесят": 60,
+}
+VERBAL_MIN_RE = re.compile(
+    rf"(?<!\w)({'|'.join(re.escape(k) for k in VERBAL_MINUTES)})\s+{MINUTE_UNIT_RE}",
     re.IGNORECASE,
 )
 
@@ -116,6 +136,17 @@ def _find_duration_tokens(text: str) -> list[tuple[int, int, int, str]]:
     return merged
 
 
+# Bare-number workout activity follow-up ("15 на удари", "20 на паси", "5 розминка").
+BARE_ACTIVITY_FOLLOW_RE = re.compile(
+    r"^\s*(?:на\s+(?!\d)[а-яіїєґa-z]|(?:розминк|заминк|удар|пас|дриблінг)\w*)",
+    re.IGNORECASE,
+)
+LEADING_BARE_ADDITIVE_RE = re.compile(
+    r"(?<!\w)(\d{1,2})\s+на\s+(?!\d)[а-яіїєґa-z]+\s*(?:,|і|та|й|и|\+|плюс)\s*$",
+    re.IGNORECASE,
+)
+
+
 def _extract_bare_additives_in_span(span: str) -> list[int]:
     """Find bare-number workout durations after connectors inside text following an explicit duration."""
     extras: list[int] = []
@@ -126,8 +157,7 @@ def _extract_bare_additives_in_span(span: str) -> list[int]:
         tail = span[m.end() :]
         if NON_MINUTE_FOLLOW_RE.match(tail):
             continue
-        # Must either be followed by "на <activity>" or a non-counting activity word (or end of clause).
-        if re.match(r"^\s*на\s+\d", tail, re.IGNORECASE):
+        if not BARE_ACTIVITY_FOLLOW_RE.match(tail):
             continue
         extras.append(val)
     return extras
@@ -136,23 +166,44 @@ def _extract_bare_additives_in_span(span: str) -> list[int]:
 def _parse_segment_durations(text: str) -> int | None:
     tokens = _find_duration_tokens(text)
     if not tokens:
+        vm = VERBAL_MIN_RE.search(text)
+        if vm:
+            return VERBAL_MINUTES.get(vm.group(1).lower())
         return None
 
     has_past = bool(PAST_ONLY_RE.search(text))
 
-    # Collect explicit tokens + any bare additive numbers appearing between/after them.
+    # If the first duration is immediately followed by ":" or "(", it's a total + breakdown (e.g. "30 хв: 5 ...").
+    if len(tokens) >= 2 and re.match(r"^\s*[:(]", text[tokens[0][1] : tokens[1][0]]):
+        return tokens[0][2]
+
+    # Collect leading bare activity ("15 на удари і 5 хвилин на розминку"), explicit tokens, and trailing bare additives.
     if not has_past:
         parts: list[int] = []
+        prefix = text[: tokens[0][0]]
+        if re.match(r"^\s*[:(]", text[tokens[0][1] :]):
+            return tokens[0][2]
+        lead_m = LEADING_BARE_ADDITIVE_RE.search(prefix)
+        if lead_m:
+            lead_val = int(lead_m.group(1))
+            if 0 < lead_val <= MAX_WORKOUT_MINUTES:
+                parts.append(lead_val)
+
         for idx, (s, e, mins, _kind) in enumerate(tokens):
             parts.append(mins)
             next_start = tokens[idx + 1][0] if idx + 1 < len(tokens) else len(text)
             gap = text[e:next_start]
+            if idx == 0 and re.match(r"^\s*[:(]", gap):
+                return mins
             parts.extend(_extract_bare_additives_in_span(gap))
 
+        # If first part equals the sum of all subsequent parts, it's a total + breakdown ("20 хв, хочу 5 хв + 10 + 5").
+        if len(parts) >= 3 and parts[0] == sum(parts[1:]):
+            return parts[0]
+
         if len(parts) >= 2:
-            # Verify there is actually an additive structure (connector between parts).
-            first_start = tokens[0][0]
-            last_end = len(text) if len(parts) > len(tokens) else tokens[-1][1]
+            first_start = lead_m.start() if lead_m else tokens[0][0]
+            last_end = len(text) if len(parts) > len(tokens) + (1 if lead_m else 0) else tokens[-1][1]
             if ADDITIVE_CONNECTOR_RE.search(text[first_start:last_end]):
                 return sum(parts)
 
@@ -161,6 +212,8 @@ def _parse_segment_durations(text: str) -> int | None:
 
 def extract_minutes(text: str) -> int | None:
     t = text.lower()
+    if MATCH_RULES_DURATION_RE.search(t):
+        return None
 
     # 1. Explicit total markers ("всього 30 хвилин", "загалом 1 година 15 хв", etc.)
     total_matches = list(TOTAL_CLAUSE_RE.finditer(t))
