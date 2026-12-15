@@ -1,5 +1,6 @@
 from dataclasses import dataclass
 import math
+import threading
 from typing import TYPE_CHECKING
 from app.models import AppError, EmbeddingRequest
 
@@ -53,16 +54,15 @@ class GatewayEmbeddingClient:
         self.timeout_s = timeout_s
         self.connect_timeout_s = connect_timeout_s
         self._query_cache: dict[str, list[float]] = {}
-        self.last_error_kind: str | None = None
+        self._lock = threading.Lock()
 
-    def embed_texts(
+    def _embed_texts_with_status(
         self,
         texts: list[str],
         request_id: str = "embed-batch",
-    ) -> list[list[float]] | None:
-        self.last_error_kind = None
+    ) -> tuple[list[list[float]] | None, str | None]:
         if not texts:
-            return None
+            return None, None
         req = EmbeddingRequest(
             request_id=request_id,
             texts=texts,
@@ -73,28 +73,36 @@ class GatewayEmbeddingClient:
         )
         try:
             res = self.gateway.embed(req)
-            return res.vectors
+            return res.vectors, None
         except AppError as err:
-            self.last_error_kind = err.kind
-            return None
+            return None, err.kind
+
+    def embed_texts(
+        self,
+        texts: list[str],
+        request_id: str = "embed-batch",
+    ) -> list[list[float]] | None:
+        vecs, _ = self._embed_texts_with_status(texts, request_id=request_id)
+        return vecs
 
     def embed_query_with_status(
         self,
         text: str,
         request_id: str = "embed-query",
     ) -> EmbeddingOutcome:
-        self.last_error_kind = None
         key = text.strip().lower()
         if not key:
             return EmbeddingOutcome(vector=None, error_kind=None)
-        if key in self._query_cache:
-            return EmbeddingOutcome(vector=self._query_cache[key], error_kind=None)
-        vecs = self.embed_texts([text], request_id=request_id)
+        with self._lock:
+            if key in self._query_cache:
+                return EmbeddingOutcome(vector=self._query_cache[key], error_kind=None)
+        vecs, err_kind = self._embed_texts_with_status([text], request_id=request_id)
         if not vecs:
-            return EmbeddingOutcome(vector=None, error_kind=self.last_error_kind or "embedding_failed")
-        if len(self._query_cache) >= 256:
-            self._query_cache.clear()
-        self._query_cache[key] = vecs[0]
+            return EmbeddingOutcome(vector=None, error_kind=err_kind or "embedding_failed")
+        with self._lock:
+            if len(self._query_cache) >= 256:
+                self._query_cache.clear()
+            self._query_cache[key] = vecs[0]
         return EmbeddingOutcome(vector=vecs[0], error_kind=None)
 
     def embed_query(self, text: str, request_id: str = "embed-query") -> list[float] | None:

@@ -296,3 +296,14 @@ def test_format_coach_reply_surfaces_rag_degradation() -> None:
     )
     rendered = format_coach_reply(resp)
     assert "лексичний пошук" in rendered
+
+
+def test_non_blocking_routes_and_telegram_offloading() -> None:
+    root = Path(__file__).resolve().parent.parent / "app"
+    main_src = (root / "main.py").read_text(encoding="utf-8")
+    handlers_src = (root / "bot" / "handlers.py").read_text(encoding="utf-8")
+    assert "async def ask_coach(" not in main_src
+    assert "async def get_news(" not in main_src
+    assert "async def search_knowledge(" not in main_src
+    assert "asyncio.to_thread" in handlers_src
+    assert "ClientRateLimiter" in handlers_src

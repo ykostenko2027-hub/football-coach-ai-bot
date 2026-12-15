@@ -1,5 +1,6 @@
 """Telegram router handlers and bot runtime bootstrapping."""
 
+import asyncio
 from collections import OrderedDict
 import html
 from aiogram import Bot, Dispatcher, F, Router
@@ -35,7 +36,7 @@ from app.coach import CoachOrchestrator
 from app.gateway import LLMGateway
 from app.models import AppError, CoachRequest
 from app.news import CATEGORY_LABELS, FILTER_CATALOG, NewsService
-from app.service import CoachService
+from app.service import ClientRateLimiter, CoachService
 from app.settings import Settings, load_settings
 from app.storage import SQLiteStorage
 from app.telemetry import TelemetryLogger
@@ -44,11 +45,18 @@ MAX_REMEMBERED_QUERIES = 500
 MAX_NEWS_OFFSETS = 1000
 
 
-def build_router(coach_service: CoachService, news_service: NewsService) -> Router:
+def build_router(
+    coach_service: CoachService,
+    news_service: NewsService,
+    news_rate_limiter: ClientRateLimiter | None = None,
+) -> Router:
     router = Router()
     awaiting_custom_tag: set[str] = set()
     last_queries: OrderedDict[str, tuple[str, int, str]] = OrderedDict()
     news_offsets: OrderedDict[str, int] = OrderedDict()
+    limiter = news_rate_limiter or ClientRateLimiter(
+        coach_service.settings.rate_limit_per_min if getattr(coach_service, "settings", None) else 20
+    )
 
     def remember_query(request_id: str, value: tuple[str, int, str]) -> None:
         last_queries[request_id] = value
@@ -71,13 +79,15 @@ def build_router(coach_service: CoachService, news_service: NewsService) -> Rout
         previous_summary: str | None = None,
     ) -> None:
         try:
-            resp = coach_service.handle_ask(
-                CoachRequest(
-                    user_text=text,
-                    bypass_cache=bypass_cache,
-                    variant=variant,
-                    previous_summary=previous_summary,
-                ),
+            req = CoachRequest(
+                user_text=text,
+                bypass_cache=bypass_cache,
+                variant=variant,
+                previous_summary=previous_summary,
+            )
+            resp = await asyncio.to_thread(
+                coach_service.handle_ask,
+                req,
                 client_id=f"tg:{user_id}",
             )
             remember_query(resp.request_id, (text, variant, summarize_response(resp)))
@@ -87,6 +97,31 @@ def build_router(coach_service: CoachService, news_service: NewsService) -> Rout
             await target_msg.answer(f"⚠️ <b>Помилка:</b> {html.escape(err.message)}")
         except ValueError:
             await target_msg.answer("Напиши хоча б 2 символи, щоб я зрозумів твоє футбольне питання ⚽")
+
+    async def send_news_page(
+        target_msg: Message,
+        uid: str,
+        offset: int = 0,
+        refresh: bool = False,
+    ) -> bool:
+        try:
+            limiter.check(f"tg-news:{uid}")
+            data = await asyncio.to_thread(
+                news_service.get_news,
+                uid,
+                limit=6,
+                offset=offset,
+                refresh=refresh,
+            )
+        except AppError as err:
+            await target_msg.answer(f"⚠️ <b>Помилка:</b> {html.escape(err.message)}")
+            return False
+        await target_msg.answer(
+            format_news_message(data),
+            reply_markup=news_footer_keyboard(),
+            disable_web_page_preview=True,
+        )
+        return True
 
     @router.message(CommandStart())
     async def cmd_start(message: Message) -> None:
@@ -108,19 +143,14 @@ def build_router(coach_service: CoachService, news_service: NewsService) -> Rout
     async def show_news(message: Message) -> None:
         uid = str(message.from_user.id)
         awaiting_custom_tag.discard(uid)
-        data = news_service.get_news(uid, limit=6)
-        await message.answer(
-            format_news_message(data),
-            reply_markup=news_footer_keyboard(),
-            disable_web_page_preview=True,
-        )
+        await send_news_page(message, uid, offset=0, refresh=False)
 
     @router.message(Command("filters"))
     @router.message(F.text == BTN_FILTERS)
     async def show_filters(message: Message) -> None:
         uid = str(message.from_user.id)
         awaiting_custom_tag.discard(uid)
-        prefs = news_service.get_prefs(uid)
+        prefs = await asyncio.to_thread(news_service.get_prefs, uid)
         await message.answer(
             format_filters_summary(prefs),
             reply_markup=filter_categories_keyboard(prefs),
@@ -165,7 +195,7 @@ def build_router(coach_service: CoachService, news_service: NewsService) -> Rout
     @router.callback_query(F.data.startswith("fmenu:"))
     async def cb_filter_menu(cb: CallbackQuery) -> None:
         uid = str(cb.from_user.id)
-        prefs = news_service.get_prefs(uid)
+        prefs = await asyncio.to_thread(news_service.get_prefs, uid)
         await cb.message.edit_text(
             format_filters_summary(prefs),
             reply_markup=filter_categories_keyboard(prefs),
@@ -176,7 +206,7 @@ def build_router(coach_service: CoachService, news_service: NewsService) -> Rout
     async def cb_filter_cat(cb: CallbackQuery) -> None:
         uid = str(cb.from_user.id)
         cat = cb.data.split(":", 1)[1]
-        prefs = news_service.get_prefs(uid)
+        prefs = await asyncio.to_thread(news_service.get_prefs, uid)
         title = CATEGORY_LABELS.get(cat, cat)
         await cb.message.edit_text(
             f"<b>{title}</b> — натискай, щоб увімкнути ✅ або вимкнути ⬜:",
@@ -191,7 +221,7 @@ def build_router(coach_service: CoachService, news_service: NewsService) -> Rout
         options = list(FILTER_CATALOG.get(cat, {}).keys())
         idx = int(idx_s)
         if 0 <= idx < len(options):
-            prefs = news_service.toggle_filter(uid, cat, options[idx])
+            prefs = await asyncio.to_thread(news_service.toggle_filter, uid, cat, options[idx])
             await cb.message.edit_reply_markup(reply_markup=filter_items_keyboard(cat, prefs))
         await cb.answer("Фільтр оновлено ✅")
 
@@ -206,7 +236,7 @@ def build_router(coach_service: CoachService, news_service: NewsService) -> Rout
     @router.callback_query(F.data == "freset:all")
     async def cb_reset_filters(cb: CallbackQuery) -> None:
         uid = str(cb.from_user.id)
-        prefs = news_service.reset_prefs(uid)
+        prefs = await asyncio.to_thread(news_service.reset_prefs, uid)
         await cb.message.edit_text(
             format_filters_summary(prefs),
             reply_markup=filter_categories_keyboard(prefs),
@@ -217,12 +247,7 @@ def build_router(coach_service: CoachService, news_service: NewsService) -> Rout
     async def cb_show_news(cb: CallbackQuery) -> None:
         uid = str(cb.from_user.id)
         set_news_offset(uid, 0)
-        data = news_service.get_news(uid, limit=6, offset=0)
-        await cb.message.answer(
-            format_news_message(data),
-            reply_markup=news_footer_keyboard(),
-            disable_web_page_preview=True,
-        )
+        await send_news_page(cb.message, uid, offset=0, refresh=False)
         await cb.answer()
 
     @router.callback_query(F.data == "news:next")
@@ -230,17 +255,12 @@ def build_router(coach_service: CoachService, news_service: NewsService) -> Rout
         uid = str(cb.from_user.id)
         next_off = news_offsets.get(uid, 0) + 6
         set_news_offset(uid, next_off)
-        data = news_service.get_news(uid, limit=6, offset=next_off, refresh=True)
-        await cb.message.answer(
-            format_news_message(data),
-            reply_markup=news_footer_keyboard(),
-            disable_web_page_preview=True,
-        )
-        await cb.answer("Новини оновлено 🔄")
+        ok = await send_news_page(cb.message, uid, offset=next_off, refresh=False)
+        await cb.answer("Новини оновлено 🔄" if ok else "Зачекай кілька секунд")
 
     @router.callback_query(F.data == "nsrc:list")
     async def cb_list_sources(cb: CallbackQuery) -> None:
-        sources = news_service.list_sources(only_enabled=True)
+        sources = await asyncio.to_thread(news_service.list_sources, only_enabled=True)
         await cb.message.answer(
             format_sources_message(sources),
             reply_markup=news_footer_keyboard(),
@@ -276,7 +296,7 @@ def build_router(coach_service: CoachService, news_service: NewsService) -> Rout
     async def cb_confirm(cb: CallbackQuery) -> None:
         rid = cb.data.split(":", 1)[1]
         try:
-            resp = coach_service.confirm_response(rid)
+            resp = await asyncio.to_thread(coach_service.confirm_response, rid)
             await cb.message.edit_text(
                 format_coach_reply(resp),
                 reply_markup=answer_actions_keyboard(rid, confirmed=True),
@@ -293,7 +313,7 @@ def build_router(coach_service: CoachService, news_service: NewsService) -> Rout
             return
         if uid in awaiting_custom_tag:
             awaiting_custom_tag.discard(uid)
-            prefs = news_service.add_custom_tag(uid, text)
+            prefs = await asyncio.to_thread(news_service.add_custom_tag, uid, text)
             await message.answer(
                 f"✅ Тег <b>{html.escape(text)}</b> додано!\n\n{format_filters_summary(prefs)}",
                 reply_markup=filter_categories_keyboard(prefs),
@@ -320,13 +340,14 @@ def create_bot_runtime(settings: Settings | None = None) -> tuple[Bot, Dispatche
         gateway=gateway,
         telemetry=telemetry,
     )
+    news_limiter = ClientRateLimiter(cfg.rate_limit_per_min)
 
     bot = Bot(
         token=cfg.telegram_bot_token,
         default=DefaultBotProperties(parse_mode=ParseMode.HTML),
     )
     dp = Dispatcher()
-    dp.include_router(build_router(coach_service, news_service))
+    dp.include_router(build_router(coach_service, news_service, news_rate_limiter=news_limiter))
     return bot, dp
 
 

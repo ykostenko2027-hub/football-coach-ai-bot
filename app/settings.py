@@ -27,9 +27,9 @@ class Settings(BaseModel):
     llm_model: str = Field(default="gemini-3.5-flash-lite", min_length=1)
     llm_api_key: str = ""
     llm_base_url: str = "https://generativelanguage.googleapis.com/v1beta/openai/"
-    llm_timeout_s: float = Field(default=8.0, gt=0)
+    llm_timeout_s: float = Field(default=15.0, gt=0)
     connect_timeout_s: float = Field(default=3.0, gt=0)
-    total_deadline_s: float = Field(default=15.0, gt=0)
+    total_deadline_s: float = Field(default=25.0, gt=0)
     max_retries: int = Field(default=3, ge=1, le=5)
     max_concurrency: int = Field(default=5, ge=1)
     rate_limit_per_min: int = Field(default=20, ge=1)
@@ -38,6 +38,7 @@ class Settings(BaseModel):
     cache_ttl_s: int = Field(default=300, ge=0)
     ai_enabled: bool = True
     fallback_enabled: bool = False
+    trust_proxy: bool = False
     telegram_bot_token: str = ""
     live_facts_enabled: bool = True
     news_live_enabled: bool = True
@@ -75,9 +76,9 @@ def load_settings() -> Settings:
             "LLM_BASE_URL",
             "https://generativelanguage.googleapis.com/v1beta/openai/",
         ).strip(),
-        llm_timeout_s=float(os.getenv("LLM_TIMEOUT_S", "8.0")),
+        llm_timeout_s=float(os.getenv("LLM_TIMEOUT_S", "15.0")),
         connect_timeout_s=float(os.getenv("CONNECT_TIMEOUT_S", "3.0")),
-        total_deadline_s=float(os.getenv("TOTAL_DEADLINE_S", "15.0")),
+        total_deadline_s=float(os.getenv("TOTAL_DEADLINE_S", "25.0")),
         max_retries=int(os.getenv("MAX_RETRIES", "3")),
         max_concurrency=int(os.getenv("MAX_CONCURRENCY", "5")),
         rate_limit_per_min=int(os.getenv("RATE_LIMIT_PER_MIN", "20")),
@@ -86,6 +87,7 @@ def load_settings() -> Settings:
         cache_ttl_s=int(os.getenv("CACHE_TTL_S", "300")),
         ai_enabled=os.getenv("AI_ENABLED", "1").strip() not in ("0", "false", "no"),
         fallback_enabled=os.getenv("FALLBACK_ENABLED", "0").strip() in ("1", "true", "yes"),
+        trust_proxy=os.getenv("TRUST_PROXY", "0").strip() in ("1", "true", "yes"),
         telegram_bot_token=os.getenv("TELEGRAM_BOT_TOKEN", "").strip(),
         live_facts_enabled=os.getenv("LIVE_FACTS_ENABLED", "1").strip() not in ("0", "false", "no"),
         news_live_enabled=os.getenv("NEWS_LIVE_ENABLED", "1").strip() not in ("0", "false", "no"),

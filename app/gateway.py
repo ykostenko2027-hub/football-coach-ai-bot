@@ -170,106 +170,104 @@ class LLMGateway:
                 retry_after=wait_s,
             )
 
-        if not self.semaphore.acquire(timeout=1.0):
-            raise AppError(
-                kind="concurrency_limit",
-                message="Too many concurrent model requests",
-                retryable=True,
-                status_code=429,
-                retry_after=2,
-            )
-
         last_err: AppError | None = None
-        try:
-            for attempt in range(1, max_attempts + 1):
-                remaining = effective_deadline - time.monotonic()
-                if remaining <= 0.05:
-                    raise AppError("timeout", timeout_message, True, 504)
-                started = time.perf_counter()
+        for attempt in range(1, max_attempts + 1):
+            remaining = effective_deadline - time.monotonic()
+            if remaining <= 0.05:
+                raise AppError("timeout", timeout_message, True, 504)
+            if not self.semaphore.acquire(timeout=1.0):
+                raise AppError(
+                    kind="concurrency_limit",
+                    message="Too many concurrent model requests",
+                    retryable=True,
+                    status_code=429,
+                    retry_after=2,
+                )
+            started = time.perf_counter()
+            self.telemetry.log(
+                request_id,
+                "gateway",
+                f"{event_prefix}_start",
+                provider=self.settings.llm_provider,
+                model=model,
+                attempt=attempt,
+                **stage_kw,
+            )
+            try:
+                result = invoke_attempt(remaining)
+                dur_ms = int((time.perf_counter() - started) * 1000)
+                if breaker.record_success():
+                    self.telemetry.log(
+                        request_id,
+                        "gateway",
+                        "breaker_closed",
+                        level="WARNING",
+                        breaker="closed",
+                        **stage_kw,
+                    )
+                if result.cost_usd > 0:
+                    self.budget.record_cost(result.cost_usd)
+                result.provider_kind = self._provider_kind()
+                result.attempts = attempt
                 self.telemetry.log(
                     request_id,
                     "gateway",
-                    f"{event_prefix}_start",
+                    f"{event_prefix}_success",
+                    provider=self.settings.llm_provider,
+                    provider_kind=result.provider_kind,
+                    model=result.model,
+                    attempt=attempt,
+                    duration_ms=dur_ms,
+                    status="ok",
+                    cost_usd=result.cost_usd,
+                    **stage_kw,
+                    **extra_success_fields(result),
+                )
+                return result
+            except AppError as err:
+                dur_ms = int((time.perf_counter() - started) * 1000)
+                last_err = err
+                will_retry = err.retryable and attempt < max_attempts
+                base_wait = err.retry_after if err.retry_after else (base_backoff * (2 ** (attempt - 1)))
+                pause = min(base_wait + random.uniform(0.0, jitter_max), max_pause)
+                if will_retry and time.monotonic() + pause >= effective_deadline:
+                    will_retry = False
+
+                just_opened = False
+                if not will_retry:
+                    just_opened = breaker.record_failure(err.kind)
+
+                self.telemetry.log(
+                    request_id,
+                    "gateway",
+                    f"{event_prefix}_error",
+                    level="WARNING" if err.retryable else "ERROR",
                     provider=self.settings.llm_provider,
                     model=model,
                     attempt=attempt,
+                    duration_ms=dur_ms,
+                    status="error",
+                    error_kind=err.kind,
+                    retryable=err.retryable,
+                    breaker=breaker.state,
                     **stage_kw,
                 )
-                try:
-                    result = invoke_attempt(remaining)
-                    dur_ms = int((time.perf_counter() - started) * 1000)
-                    if breaker.record_success():
-                        self.telemetry.log(
-                            request_id,
-                            "gateway",
-                            "breaker_closed",
-                            level="WARNING",
-                            breaker="closed",
-                            **stage_kw,
-                        )
-                    if result.cost_usd > 0:
-                        self.budget.record_cost(result.cost_usd)
-                    result.provider_kind = self._provider_kind()
-                    result.attempts = attempt
+                if just_opened:
                     self.telemetry.log(
                         request_id,
                         "gateway",
-                        f"{event_prefix}_success",
-                        provider=self.settings.llm_provider,
-                        provider_kind=result.provider_kind,
-                        model=result.model,
-                        attempt=attempt,
-                        duration_ms=dur_ms,
-                        status="ok",
-                        cost_usd=result.cost_usd,
-                        **stage_kw,
-                        **extra_success_fields(result),
-                    )
-                    return result
-                except AppError as err:
-                    dur_ms = int((time.perf_counter() - started) * 1000)
-                    last_err = err
-                    will_retry = err.retryable and attempt < max_attempts
-                    base_wait = err.retry_after if err.retry_after else (base_backoff * (2 ** (attempt - 1)))
-                    pause = min(base_wait + random.uniform(0.0, jitter_max), max_pause)
-                    if will_retry and time.monotonic() + pause >= effective_deadline:
-                        will_retry = False
-
-                    just_opened = False
-                    if not will_retry:
-                        just_opened = breaker.record_failure(err.kind)
-
-                    self.telemetry.log(
-                        request_id,
-                        "gateway",
-                        f"{event_prefix}_error",
-                        level="WARNING" if err.retryable else "ERROR",
-                        provider=self.settings.llm_provider,
-                        model=model,
-                        attempt=attempt,
-                        duration_ms=dur_ms,
-                        status="error",
-                        error_kind=err.kind,
-                        retryable=err.retryable,
-                        breaker=breaker.state,
+                        "breaker_opened",
+                        level="WARNING",
+                        breaker="open",
                         **stage_kw,
                     )
-                    if just_opened:
-                        self.telemetry.log(
-                            request_id,
-                            "gateway",
-                            "breaker_opened",
-                            level="WARNING",
-                            breaker="open",
-                            **stage_kw,
-                        )
-                    if not will_retry:
-                        raise
-                    time.sleep(pause)
-            assert last_err is not None
-            raise last_err
-        finally:
-            self.semaphore.release()
+                if not will_retry:
+                    raise
+            finally:
+                self.semaphore.release()
+            time.sleep(pause)
+        assert last_err is not None
+        raise last_err
 
     def call(
         self,

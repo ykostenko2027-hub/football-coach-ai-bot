@@ -1,4 +1,5 @@
 import sqlite3
+import threading
 from abc import ABC, abstractmethod
 from pathlib import Path
 from app.models import RequestRecord
@@ -29,6 +30,7 @@ class BaseStorage(ABC):
 class SQLiteStorage(BaseStorage):
     def __init__(self, db_path: str) -> None:
         self.db_path = db_path
+        self._lock = threading.Lock()
         self._mem_conn: sqlite3.Connection | None = None
         if db_path == ":memory:":
             self._mem_conn = sqlite3.connect(":memory:", check_same_thread=False)
@@ -41,7 +43,8 @@ class SQLiteStorage(BaseStorage):
     def _connect(self) -> tuple[sqlite3.Connection, bool]:
         if self._mem_conn is not None:
             return self._mem_conn, False
-        conn = sqlite3.connect(self.db_path, check_same_thread=False)
+        conn = sqlite3.connect(self.db_path, timeout=5.0, check_same_thread=False)
+        conn.execute("PRAGMA busy_timeout = 5000")
         return conn, True
 
     def init_schema(self) -> None:

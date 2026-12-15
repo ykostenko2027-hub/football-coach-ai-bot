@@ -134,6 +134,9 @@ def test_circuit_breaker_opens_and_shows_in_health(tmp_path: Path) -> None:
     health = client.get("/api/health").json()
     assert health["breaker"] == "open"
     assert health["status"] == "degraded"
+    assert health["extra"]["embed_breaker"] == "closed"
+    # HEAD /api/health must reflect real degraded state (503), not fake 200
+    assert client.head("/api/health").status_code == 503
 
     r3 = client.post("/api/coach/ask", json=q)
     assert r3.status_code == 503
@@ -213,3 +216,50 @@ def test_log_whitelist_no_pii_and_analyzer(tmp_path: Path) -> None:
     assert report["total_events"] > 0
     assert report["cache_hits"] == 1
     assert "controller" in report["stages_ms"]
+
+
+def test_thread_safe_budget_and_bounded_idempotency(tmp_path: Path) -> None:
+    from concurrent.futures import ThreadPoolExecutor
+    from app.budget import BudgetTracker
+
+    tracker = BudgetTracker(limit_usd=10.0, storage_file=str(tmp_path / "conc_budget.json"))
+
+    def _add(_: int) -> None:
+        tracker.record_cost(0.01)
+
+    with ThreadPoolExecutor(max_workers=8) as pool:
+        list(pool.map(_add, range(20)))
+    assert abs(tracker.get_spent() - 0.20) < 1e-6
+
+    app = create_app(settings=_cfg(tmp_path / "idem", rate_limit_per_min=1000))
+    svc = app.state.service
+    from app.models import CoachRequest
+
+    for idx in range(510):
+        svc.handle_ask(
+            CoachRequest(user_text="офсайд?"),
+            client_id=f"c-{idx}",
+            idempotency_key=f"k-{idx}",
+        )
+    assert len(svc._idempotency) == 500
+
+
+def test_security_xff_spoof_idempotency_isolation_and_blocked_edit_confirm(tmp_path: Path) -> None:
+    # 1. X-Forwarded-For spoofing must NOT bypass rate limit when trust_proxy=False
+    client = TestClient(create_app(settings=_cfg(tmp_path / "xff", rate_limit_per_min=2, trust_proxy=False)))
+    assert client.post("/api/coach/ask", json={"user_text": "офсайд?"}, headers={"X-Forwarded-For": "1.1.1.1"}).status_code == 200
+    assert client.post("/api/coach/ask", json={"user_text": "офсайд?"}, headers={"X-Forwarded-For": "2.2.2.2"}).status_code == 200
+    assert client.post("/api/coach/ask", json={"user_text": "офсайд?"}, headers={"X-Forwarded-For": "3.3.3.3"}).status_code == 429
+
+    # 2. Same Idempotency-Key across different queries must NOT return stale/foreign response
+    c2 = TestClient(create_app(settings=_cfg(tmp_path / "idem2", rate_limit_per_min=20)))
+    r1 = c2.post("/api/coach/ask", json={"user_text": "Поясни офсайд"}, headers={"Idempotency-Key": "shared-k"})
+    r2 = c2.post("/api/coach/ask", json={"user_text": "Маю 20 хв на удари"}, headers={"Idempotency-Key": "shared-k"})
+    assert r1.json()["request_id"] != r2.json()["request_id"]
+    assert r2.json()["output"]["mode"] == "training"
+
+    # 3. Blocked guardrail record cannot be edited or confirmed into ok
+    r_blk = c2.post("/api/coach/ask", json={"user_text": "Сильно болить коліно після підкату"})
+    blk_id = r_blk.json()["request_id"]
+    assert c2.post(f"/api/coach/{blk_id}/confirm").status_code == 422
+    assert c2.patch(f"/api/coach/{blk_id}", json={"output": {"mode": "chat", "answer": "Ок"}}).status_code == 422
