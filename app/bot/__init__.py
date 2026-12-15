@@ -8,7 +8,7 @@ from app.bot.formatters import (
     format_sources_message,
     summarize_response,
 )
-from app.bot.handlers import build_router, create_bot_runtime, run_polling
+from app.bot.handlers import build_router, create_bot_from_services, create_bot_runtime, run_polling
 from app.bot.keyboards import (
     BTN_CHAT,
     BTN_FILTERS,
@@ -40,6 +40,7 @@ __all__ = [
     "_summarize_response",
     "answer_actions_keyboard",
     "build_router",
+    "create_bot_from_services",
     "create_bot_runtime",
     "filter_categories_keyboard",
     "filter_items_keyboard",

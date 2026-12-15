@@ -307,3 +307,47 @@ def test_non_blocking_routes_and_telegram_offloading() -> None:
     assert "async def search_knowledge(" not in main_src
     assert "asyncio.to_thread" in handlers_src
     assert "ClientRateLimiter" in handlers_src
+
+
+def test_run_bot_with_api_lifespan(tmp_path: Path, monkeypatch) -> None:
+    import asyncio
+    import app.bot as bot_pkg
+
+    cfg_empty = _cfg(tmp_path / "empty", run_bot_with_api=True, telegram_bot_token="")
+    with TestClient(create_app(settings=cfg_empty)) as client:
+        assert client.get("/api/health").status_code == 200
+
+    events: list[str] = []
+
+    class FakeSession:
+        async def close(self) -> None:
+            events.append("closed")
+
+    class FakeBot:
+        session = FakeSession()
+
+    class FakeDispatcher:
+        async def start_polling(self, bot, handle_signals: bool = True) -> None:
+            events.append(f"started:{handle_signals}")
+            try:
+                await asyncio.sleep(5)
+            except asyncio.CancelledError:
+                events.append("cancelled")
+                raise
+
+        async def stop_polling(self) -> None:
+            events.append("stopped")
+
+    monkeypatch.setattr(
+        bot_pkg,
+        "create_bot_from_services",
+        lambda token, cs, ns, news_rate_limiter=None: (FakeBot(), FakeDispatcher()),
+    )
+
+    cfg_active = _cfg(tmp_path / "active", run_bot_with_api=True, telegram_bot_token="123:ABC")
+    with TestClient(create_app(settings=cfg_active)) as client:
+        assert client.get("/api/health").status_code == 200
+
+    assert "started:False" in events
+    assert "stopped" in events
+    assert "closed" in events

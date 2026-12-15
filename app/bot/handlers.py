@@ -324,6 +324,23 @@ def build_router(
     return router
 
 
+def create_bot_from_services(
+    token: str,
+    coach_service: CoachService,
+    news_service: NewsService,
+    news_rate_limiter: ClientRateLimiter | None = None,
+) -> tuple[Bot, Dispatcher]:
+    if not token.strip():
+        raise ValueError("TELEGRAM_BOT_TOKEN is required to run the Telegram bot")
+    bot = Bot(
+        token=token.strip(),
+        default=DefaultBotProperties(parse_mode=ParseMode.HTML),
+    )
+    dp = Dispatcher()
+    dp.include_router(build_router(coach_service, news_service, news_rate_limiter=news_rate_limiter))
+    return bot, dp
+
+
 def create_bot_runtime(settings: Settings | None = None) -> tuple[Bot, Dispatcher]:
     cfg = settings or load_settings()
     if not cfg.telegram_bot_token:
@@ -341,14 +358,12 @@ def create_bot_runtime(settings: Settings | None = None) -> tuple[Bot, Dispatche
         telemetry=telemetry,
     )
     news_limiter = ClientRateLimiter(cfg.rate_limit_per_min)
-
-    bot = Bot(
-        token=cfg.telegram_bot_token,
-        default=DefaultBotProperties(parse_mode=ParseMode.HTML),
+    return create_bot_from_services(
+        cfg.telegram_bot_token,
+        coach_service,
+        news_service,
+        news_rate_limiter=news_limiter,
     )
-    dp = Dispatcher()
-    dp.include_router(build_router(coach_service, news_service, news_rate_limiter=news_limiter))
-    return bot, dp
 
 
 async def run_polling() -> None:

@@ -1,3 +1,5 @@
+import asyncio
+from contextlib import asynccontextmanager
 from pathlib import Path
 import time
 import uuid
@@ -60,7 +62,71 @@ def create_app(
     read_rate_limiter = ClientRateLimiter(max(cfg.rate_limit_per_min * 2, 30))
     started_at = time.monotonic()
 
-    application = FastAPI(title="Pocket Football Coach API", version=cfg.app_version)
+    @asynccontextmanager
+    async def lifespan(_app: FastAPI):
+        bot_task: asyncio.Task | None = None
+        bot_obj = None
+        dp_obj = None
+        if cfg.run_bot_with_api and cfg.telegram_bot_token.strip():
+            try:
+                from app.bot import create_bot_from_services
+
+                bot_obj, dp_obj = create_bot_from_services(
+                    cfg.telegram_bot_token,
+                    service,
+                    news_service,
+                    news_rate_limiter=news_rate_limiter,
+                )
+
+                async def _poll_bot() -> None:
+                    try:
+                        telemetry.log("bot-startup", "bot", "polling_started")
+                        await dp_obj.start_polling(bot_obj, handle_signals=False)
+                    except asyncio.CancelledError:
+                        raise
+                    except Exception as exc:
+                        telemetry.log(
+                            "bot-polling",
+                            "bot",
+                            "polling_error",
+                            level="ERROR",
+                            status="error",
+                            error_type=type(exc).__name__,
+                        )
+
+                bot_task = asyncio.create_task(_poll_bot())
+            except Exception as exc:
+                telemetry.log(
+                    "bot-startup",
+                    "bot",
+                    "bot_init_failed",
+                    level="ERROR",
+                    status="error",
+                    error_type=type(exc).__name__,
+                )
+        try:
+            yield
+        finally:
+            if dp_obj is not None:
+                try:
+                    await dp_obj.stop_polling()
+                except Exception:
+                    pass
+            if bot_task is not None:
+                bot_task.cancel()
+                try:
+                    await bot_task
+                except asyncio.CancelledError:
+                    pass
+                except Exception:
+                    pass
+            if bot_obj is not None:
+                try:
+                    await bot_obj.session.close()
+                except Exception:
+                    pass
+
+    application = FastAPI(title="Pocket Football Coach API", version=cfg.app_version, lifespan=lifespan)
     application.state.service = service
     application.state.news_service = news_service
     application.state.gateway = gateway

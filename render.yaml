@@ -17,6 +17,10 @@ services:
         value: https://generativelanguage.googleapis.com/v1beta/openai/
       - key: LLM_API_KEY
         sync: false
+      - key: RUN_BOT_WITH_API
+        value: "1"
+      - key: TELEGRAM_BOT_TOKEN
+        sync: false
       - key: EMBEDDINGS_ENABLED
         value: "1"
       - key: EMBEDDING_MODEL

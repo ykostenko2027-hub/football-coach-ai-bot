@@ -40,6 +40,7 @@ class Settings(BaseModel):
     fallback_enabled: bool = False
     trust_proxy: bool = False
     telegram_bot_token: str = ""
+    run_bot_with_api: bool = False
     live_facts_enabled: bool = True
     news_live_enabled: bool = True
     embeddings_enabled: bool = True
@@ -89,6 +90,7 @@ def load_settings() -> Settings:
         fallback_enabled=os.getenv("FALLBACK_ENABLED", "0").strip() in ("1", "true", "yes"),
         trust_proxy=os.getenv("TRUST_PROXY", "0").strip() in ("1", "true", "yes"),
         telegram_bot_token=os.getenv("TELEGRAM_BOT_TOKEN", "").strip(),
+        run_bot_with_api=os.getenv("RUN_BOT_WITH_API", "0").strip() in ("1", "true", "yes"),
         live_facts_enabled=os.getenv("LIVE_FACTS_ENABLED", "1").strip() not in ("0", "false", "no"),
         news_live_enabled=os.getenv("NEWS_LIVE_ENABLED", "1").strip() not in ("0", "false", "no"),
         embeddings_enabled=os.getenv("EMBEDDINGS_ENABLED", "1").strip() not in ("0", "false", "no"),
