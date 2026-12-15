@@ -176,7 +176,12 @@ class CoachService:
             model=result.model,
             latency_ms=latency_ms,
             cached=result.cached,
-            checks=get_passed_checks(output, has_sources=bool(result.sources)),
+            checks=get_passed_checks(
+                output,
+                has_sources=bool(result.sources),
+                kb_hits=result.sources,
+                detected_intent=result.detected_intent,
+            ),
         )
         if idempotency_key:
             self._idempotency[idempotency_key] = resp

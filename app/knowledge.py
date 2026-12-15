@@ -148,10 +148,13 @@ INTENT_PATTERNS: dict[str, tuple[tuple[re.Pattern[str], int], ...]] = {
         (re.compile(r"(?<!\w)(?:судд\w*|арбітр\w*|судь\w*)(?!\w)", re.IGNORECASE), 2),
         (re.compile(r"(?<!\w)(?:аут\w*|вкидан\w*|кутов\w*|углов\w*|від\s+воріт|вільн\w*\s+удар\w*|непрям\w*\s+удар\w*|свободн\w*\s+удар\w*|спірн\w*\s+м['ʼ]?яч\w*|початков\w*\s+удар\w*)(?!\w)", re.IGNORECASE), 3),
         (re.compile(r"(?<!\w)(?:чи\s+зараху\w*|зараху\w*\s+гол|чи\s+можна\s+(?:грати|забити|брати|добивати|приймати))", re.IGNORECASE), 3),
-        (re.compile(r"(?<!\w)(?:розмір\w*\s+(?:\S+\s+)?(?:поля|воріт|м['ʼ]?яча)|скільки\s+(?:замін|гравців|таймів|триває)|екіпіруван\w*|щитк\w*|прикрас\w*|сережк\w*|компенсован\w*\s+час\w*)(?!\w)", re.IGNORECASE), 3),
+        (re.compile(r"(?<!\w)(?:розмір\w*\s+(?:\S+\s+)?(?:поля|воріт|м['ʼ]?яча)|скільки\s+(?:замін|гравців|таймів|триває)|екіпіруван\w*|щитк\w*|прикрас\w*|сережк\w*|годинник\w*|браслет\w*|ланцюж\w*|каблуч\w*|перстн\w*|пірсинг\w*|компенсован\w*\s+час\w*)(?!\w)", re.IGNORECASE), 4),
         (re.compile(r"(?<!\w)(?:відстан\w*|дистанц\w*|9[\.,]15)\s+(?:\S+\s+){0,3}стінк\w*", re.IGNORECASE), 4),
         (re.compile(r"(?<!\w)стінк\w*\s+(?:\S+\s+){0,3}(?:штрафн\w*|9[\.,]15|метр\w*)", re.IGNORECASE), 4),
-        (re.compile(r"(?<!\w)пас\w*\s+(?:\S+\s+){0,2}(?:назад\s+)?(?:воротар\w*|вратар\w*)", re.IGNORECASE), 3),
+        (re.compile(r"(?<!\w)(?:пас\w*|скидк\w*|скинув\w*|віддав\w*|повернув\w*|передач\w*)\s+(?:\S+\s+){0,3}(?:назад|головою|грудьми|коліном|ногою)\s+(?:\S+\s+){0,2}(?:воротар\w*|вратар\w*|кіпер\w*)", re.IGNORECASE), 4),
+        (re.compile(r"(?<!\w)(?:воротар\w*|вратар\w*|кіпер\w*)\s+(?:\S+\s+){0,3}(?:взяти|брати|взяв|забрав|торк\w*)\s+(?:\S+\s+){0,2}(?:у\s+руки|в\s+руки|руками)", re.IGNORECASE), 4),
+        (re.compile(r"(?<!\w)(?:вийшов\w*|вихід|покинув\w*|перетнув\w*|вилетів\w*)\s+(?:\S+\s+){0,2}(?:межі\s+поля|ліні[юї]|боков\w*|воріт)", re.IGNORECASE), 4),
+        (re.compile(r"(?<!\w)м['ʼ]?яч\w*\s+(?:\S+\s+){0,3}(?:у\s+грі|поза\s+грою|за\s+меж\w*\s+поля|вийшов\s+за)", re.IGNORECASE), 4),
         (re.compile(r"(?<!\w)(?:добив\w*|відскок\w*\s+від\s+штанг\w*|відскік\w*\s+від\s+штанг\w*)", re.IGNORECASE), 2),
     ),
     "training": (
@@ -161,10 +164,21 @@ INTENT_PATTERNS: dict[str, tuple[tuple[re.Pattern[str], int], ...]] = {
         (re.compile(r"(?<!\w)(?:як\s+(?:варто\s+|правильно\s+|краще\s+)?бити|бити\s+штрафн\w*|технік\w*\s+удар\w*|поставити\s+удар|сил[ау]\s+удару|на\s+точність|більше\s+бити)(?!\w)", re.IGNORECASE), 3),
     ),
     "chat": (
-        (re.compile(r"(?<!\w)(?:уникнути\s+травм\w*|профілактик\w*\s+травм\w*|избежа\w*\s+травм\w*|без\s+травм\w*)(?!\w)", re.IGNORECASE), 4),
-        (re.compile(r"(?<!\w)(?:як\s+(?:краще\s+|правильно\s+)?(?:грати|діяти|поводитися|розташовувати)|тактик\w*)(?!\w)", re.IGNORECASE), 3),
+        (re.compile(r"(?<!\w)(?:уникнути\s+травм\w*|профілактик\w*\s+травм\w*|избежа\w*\s+травм\w*|без\s+травм\w*|відновит\w*|восстановит\w*|крепатур\w*)(?!\w)", re.IGNORECASE), 4),
+        (re.compile(r"(?<!\w)(?:як\s+(?:краще\s+|правильно\s+)?(?:грати|діяти|поводитися|розташовувати)|тактик\w*|проти\s+суперник\w*)(?!\w)", re.IGNORECASE), 3),
         (re.compile(r"(?<!\w)(?:коли\s+(?:матч|грає|наступний)|когда\s+(?:матч|следующий)|який\s+(?:стадіон|зріст)|какой\s+(?:стадион|рост)|хто\s+найкращ\w*)(?!\w)", re.IGNORECASE), 4),
     ),
+}
+
+STOP_WORDS = {
+    "що", "таке", "такий", "таким", "така", "такі", "як", "який", "яка", "яке", "які",
+    "для", "про", "при", "від", "під", "над", "між", "через", "після", "перед",
+    "чи", "або", "але", "тоді", "коли", "якщо", "буде", "бути", "це", "той", "ця", "ці",
+    "він", "вона", "вони", "його", "її", "їх", "можна", "може", "треба", "потрібно",
+    "поясни", "розкажи", "скажи", "підкажи", "простими", "простою", "словами", "слово",
+    "новачка", "новачку", "вважається", "футбол", "футболі", "футболу", "футболом",
+    "что", "такое", "как", "какой", "можно", "когда", "если", "это", "простыми", "словами",
+    "объясни", "расскажи", "новичка", "считается", "футболе", "футбола",
 }
 
 
@@ -189,9 +203,11 @@ def tokenize(text: str) -> list[str]:
     tokens: list[str] = []
     for raw in norm.split():
         cleaned = raw.strip("-'ʼ")
-        if len(cleaned) < 2:
+        if len(cleaned) < 2 or cleaned in STOP_WORDS:
             continue
         stemmed = stem_token(cleaned)
+        if stemmed in STOP_WORDS:
+            continue
         tokens.append(stemmed)
         if stemmed != cleaned:
             tokens.append(cleaned)
@@ -380,11 +396,14 @@ class FootballKnowledgeBase:
         ngram_df: Counter[str] = Counter()
 
         for d in self.docs:
-            full_text = f"{d['title']} {' '.join(d['keywords'])} {d['content']} {d['analogy']}"
-            toks = tokenize(full_text)
+            title_toks = tokenize(d["title"])
+            kw_toks = tokenize(" ".join(d["keywords"]))
+            body_toks = tokenize(f"{d['content']} {d['analogy']}")
+            toks = title_toks * 3 + kw_toks * 2 + body_toks
             self._doc_tokens.append(toks)
             for tok in set(toks):
                 self._doc_freqs[tok] += 1
+            full_text = f"{d['title']} {' '.join(d['keywords'])} {d['content']} {d['analogy']}"
             ngs = char_ngrams(full_text)
             self._doc_ngrams.append(ngs)
             for ng in ngs:
@@ -415,7 +434,7 @@ class FootballKnowledgeBase:
         n_docs = len(self.docs)
         if not q_tokens or n_docs == 0:
             return [0.0] * n_docs
-        k1, b = 1.5, 0.75
+        k1, b = 1.5, 0.45
         scores = []
         for toks in self._doc_tokens:
             tf_map = Counter(toks)

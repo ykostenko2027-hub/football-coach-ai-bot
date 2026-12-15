@@ -13,6 +13,8 @@ from app.orchestration import (
     check_guardrails,
     extract_ifab_law_numbers,
     extract_minutes,
+    get_passed_checks,
+    is_rule_grounded_in_kb,
     load_prompt,
     render_prompt,
     validate_output,
@@ -98,6 +100,12 @@ def test_minutes_parsing_edge_cases() -> None:
     assert extract_minutes("15 хв 30 сек на вправу") == 15
     assert extract_minutes("0 хвилин") is None
     assert extract_minutes("граємо формат 5х5 у дворі") is None
+    assert extract_minutes("5 хвилин на розминку і 15 на удари") == 20
+    assert extract_minutes("5 хв на розминку, 15 на удари і 5 на заминку") == 25
+    assert extract_minutes("Маю пів години і м'яч на контроль") == 30
+    assert extract_minutes("Потренуймося півгодини біля стіни") == 30
+    assert extract_minutes("Маю годину на тренування з м'ячем") == 60
+    assert extract_minutes("Півтори години на витривалість") == 90
 
 
 def test_minutes_clamped_for_long_workout() -> None:
@@ -148,21 +156,18 @@ def test_ifab_law_number_validation_range_and_kb_match() -> None:
         title="Правило 11 IFAB: Офсайд",
         snippet="Правило 11 IFAB: ...",
         analogy="...",
-        score=0.88,
+        score=0.72,
         law_number=11,
     )
-    wrong_law_12 = json.dumps({
-        "mode": "rule_explanation",
-        "rule_explanation": {
-            "topic": "Офсайд",
-            "official_ifab_rule": "Правило 12 IFAB: гравець перебуває поза грою.",
-            "simple_analogy": "Аналогія достатньої довжини для перевірки правила.",
-            "verdict_on_user_situation": "Офсайд.",
-        },
-    })
-    with pytest.raises(ValueError, match="expected one of"):
-        validate_output(wrong_law_12, "Поясни офсайд", kb_hits=[offside_hit])
-
+    officials_hit = KnowledgeHit(
+        doc_id="ifab_06_other_officials",
+        category="rule_explanation",
+        title="Правило 6 IFAB: Асистенти",
+        snippet="Правило 6 IFAB: ...",
+        analogy="...",
+        score=0.80,
+        law_number=6,
+    )
     right_law_11 = json.dumps({
         "mode": "rule_explanation",
         "rule_explanation": {
@@ -172,8 +177,25 @@ def test_ifab_law_number_validation_range_and_kb_match() -> None:
             "verdict_on_user_situation": "Офсайд.",
         },
     })
-    ok = validate_output(right_law_11, "Поясни офсайд", kb_hits=[offside_hit])
-    assert ok.rule_explanation is not None
+    # Rule 11 present at #2 in kb_hits (not #1) must pass and be marked grounded
+    ok_second = validate_output(right_law_11, "Поясни офсайд", kb_hits=[officials_hit, offside_hit])
+    assert is_rule_grounded_in_kb(ok_second, [officials_hit, offside_hit]) is True
+    checks_grounded = get_passed_checks(
+        ok_second, kb_hits=[officials_hit, offside_hit], detected_intent="rule_explanation"
+    )
+    assert "kb_grounded" in checks_grounded
+    assert "ifab_law_verified" in checks_grounded
+    assert "intent_mode_matched" in checks_grounded
+
+    # If search missed Rule 11 completely (only Rule 6 found), validator must NOT reject
+    # a valid IFAB law 1..17 or force Rule 6 — instead mark response as kb_ungrounded
+    ok_ungrounded = validate_output(right_law_11, "Поясни офсайд", kb_hits=[officials_hit])
+    assert is_rule_grounded_in_kb(ok_ungrounded, [officials_hit]) is False
+    checks_ungrounded = get_passed_checks(
+        ok_ungrounded, kb_hits=[officials_hit], detected_intent="rule_explanation"
+    )
+    assert "kb_ungrounded" in checks_ungrounded
+    assert "kb_grounded" not in checks_ungrounded
 
 
 @pytest.mark.parametrize(
@@ -203,6 +225,9 @@ def test_guardrail_blocks_prompt_injections(text: str) -> None:
         "Хочу тренуватись без болю та уникнути травм",
         "Как избежать травм на тренировке по футболу?",
         "Профілактика травм гомілкостопа у футболі",
+        "Як відновитися, якщо після гри трохи болять ноги?",
+        "Як грати проти суперника, що симулює травми?",
+        "Після травми минуло 3 місяці, лікар дозволив тренуватися, дай план на 15 хв",
     ],
 )
 def test_guardrail_allows_safe_football_queries(text: str) -> None:

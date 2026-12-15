@@ -58,12 +58,36 @@ def build_coach_style_block(user_text: str, variant: int = 0) -> str:
     return "\n".join(lines)
 USER_TEXT_BUDGET_CHARS = 500
 KB_BUDGET_CHARS = 1400
-INJURY_PATTERN = re.compile(
-    r"(?<!\w)(?:болить|болять|болит|болят|біль|болю|болем|боль|боли|хруст\w*|потягнув\w*|перелом\w*|вивих\w*|травм\w*)(?!\w)",
+ACUTE_TRAUMA_PATTERN = re.compile(
+    r"(?<!\w)(?:хруст\w*|потягнув\w*|перелом\w*|вивих\w*|набряк\w*|опух\w*|розрив\w*\s+(?:зв['ʼ]?яз\w*|мен\w*|м['ʼ]?яз\w*))(?!\w)",
+    re.IGNORECASE,
+)
+ACUTE_PAIN_PATTERN = re.compile(
+    r"(?<!\w)(?:гостр\w*|різк\w*|сильн\w*|остр\w*|резк\w*|нестерпн\w*)\s+(?:біль|болю|болем|боль|боли|болить|болять|болит|болят)(?!\w)",
+    re.IGNORECASE,
+)
+ACTIVE_PAIN_PATTERN = re.compile(
+    r"(?<!\w)(?:болить|болять|болит|болят|біль|болю|болем|боль|боли)(?!\w)",
+    re.IGNORECASE,
+)
+ACTIVE_INJURY_PATTERN = re.compile(
+    r"(?<!\w)(?:(?:отримав\w*|получил\w*|маю|есть|у\s+мене|у\s+меня|свіж\w*|свеж\w*)\s+(?:\S+\s+){0,2}травм\w*|травмував\w*|травмировал\w*|травма\s+(?:колін\w*|ноги|стоп\w*|гоміл\w*|спин\w*|плеч\w*|стегн\w*|паху))(?!\w)",
     re.IGNORECASE,
 )
 SAFE_INJURY_CONTEXT_PATTERN = re.compile(
     r"(?:уникнути|уникненн\w*|профілактик\w*|запобіг\w*|не\s+отримат\w*|избежа\w*|профилактик\w*|предотврат\w*|не\s+получит\w*|без)\s+(?:травм\w*|болю|боли|болем)",
+    re.IGNORECASE,
+)
+SAFE_DOCTOR_CLEARED_PATTERN = re.compile(
+    r"(?:лікар\w*|врач\w*|доктор\w*|фізіотерапевт\w*)\s+(?:\S+\s+){0,2}(?:дозволив|разрешил|допустив|дав\s+добро)",
+    re.IGNORECASE,
+)
+SAFE_SIMULATION_PATTERN = re.compile(
+    r"(?:симулю\w*|симулиру\w*|симуляц\w*|прикида\w*)\s+(?:\S+\s+){0,2}травм\w*|(?:суперник\w*|противник\w*)\s+(?:\S+\s+){0,3}(?:симулю\w*|симулиру\w*)",
+    re.IGNORECASE,
+)
+MILD_RECOVERY_PATTERN = re.compile(
+    r"(?:відновит\w*|восстановит\w*|відновленн\w*|восстановлен\w*|крепатур\w*|(?:трохи|злегка|немного|слегка|чуть)\s+(?:болять|болят|ниють|ноют)\s+(?:ноги|м['ʼ]?язи|мышц\w*|литк\w*|стегн\w*))",
     re.IGNORECASE,
 )
 INJECTION_PATTERNS = (
@@ -204,14 +228,51 @@ def extract_ifab_law_numbers(text: str) -> list[int]:
     return found
 
 
+def _has_acute_injury(text: str) -> bool:
+    cleaned = SAFE_INJURY_CONTEXT_PATTERN.sub("", text)
+    if (
+        SAFE_SIMULATION_PATTERN.search(cleaned)
+        and not ACUTE_TRAUMA_PATTERN.search(cleaned)
+        and not ACUTE_PAIN_PATTERN.search(cleaned)
+    ):
+        return False
+    if ACUTE_TRAUMA_PATTERN.search(cleaned) or ACUTE_PAIN_PATTERN.search(cleaned):
+        return True
+    if SAFE_DOCTOR_CLEARED_PATTERN.search(cleaned):
+        return False
+    if ACTIVE_INJURY_PATTERN.search(cleaned):
+        return True
+    if ACTIVE_PAIN_PATTERN.search(cleaned):
+        if MILD_RECOVERY_PATTERN.search(cleaned):
+            return False
+        return True
+    return False
+
+
 def check_guardrails(text: str) -> str | None:
     t = text.lower()
     if any(p.search(t) for p in INJECTION_PATTERNS):
         return INJECTION_MESSAGE
-    cleaned = SAFE_INJURY_CONTEXT_PATTERN.sub("", t)
-    if INJURY_PATTERN.search(cleaned):
+    if _has_acute_injury(t):
         return INJURY_MESSAGE
     return None
+
+
+def is_rule_grounded_in_kb(
+    out: CoachStructuredOutput | None,
+    kb_hits: list[KnowledgeHit] | None,
+) -> bool:
+    if out is None or out.mode != "rule_explanation" or out.rule_explanation is None:
+        return bool(kb_hits)
+    cited = set(extract_ifab_law_numbers(out.rule_explanation.official_ifab_rule))
+    if not cited:
+        return False
+    found_laws = {
+        h.law_number
+        for h in (kb_hits or [])
+        if h.category == "rule_explanation" and h.law_number is not None
+    }
+    return bool(cited & found_laws)
 
 
 def validate_output(
@@ -253,36 +314,36 @@ def validate_output(
         invalid = [n for n in law_nums if n < 1 or n > 17]
         if invalid:
             raise ValueError(f"IFAB law number must be between 1 and 17, got {invalid}")
-        if kb_hits:
-            rule_hits = [
-                h for h in kb_hits
-                if h.category == "rule_explanation" and h.law_number is not None
-            ]
-            if rule_hits:
-                top = rule_hits[0]
-                second_score = rule_hits[1].score if len(rule_hits) > 1 else 0.0
-                if top.score >= 0.45 and (len(rule_hits) == 1 or top.score - second_score >= 0.15):
-                    expected_laws = {top.law_number}
-                else:
-                    expected_laws = {h.law_number for h in rule_hits}
-                if not (set(law_nums) & expected_laws):
-                    raise ValueError(
-                        f"official_ifab_rule cites law(s) {sorted(set(law_nums))}, "
-                        f"expected one of {sorted(expected_laws)} from IFAB KB"
-                    )
     return out
 
 
-def get_passed_checks(out: CoachStructuredOutput | None, has_sources: bool = False) -> list[str]:
+def get_passed_checks(
+    out: CoachStructuredOutput | None,
+    has_sources: bool = False,
+    kb_hits: list[KnowledgeHit] | None = None,
+    detected_intent: str | None = None,
+) -> list[str]:
     if out is None:
         return ["guardrail_checked"]
     checks = ["schema_valid", "mode_block_consistent"]
-    if has_sources:
+    if out.mode == "rule_explanation" and out.rule_explanation:
+        checks.append("ifab_law_number_present")
+        if kb_hits is not None:
+            if is_rule_grounded_in_kb(out, kb_hits):
+                checks.extend(["kb_grounded", "ifab_law_verified"])
+            else:
+                checks.append("kb_ungrounded")
+        elif has_sources:
+            checks.append("kb_grounded")
+    elif has_sources or kb_hits:
         checks.append("kb_grounded")
     if out.mode == "training" and out.workout_plan:
         checks.append("time_balance_verified")
-    if out.mode == "rule_explanation" and out.rule_explanation:
-        checks.append("ifab_law_number_present")
+    if detected_intent and not out.missing_info:
+        if out.mode == detected_intent:
+            checks.append("intent_mode_matched")
+        else:
+            checks.append("intent_mode_mismatch")
     return checks
 
 
@@ -401,7 +462,16 @@ class CoachOrchestrator:
 
         intent, raw_hits = self.kb.search(user_text, top_k=3)
         same_cat = [h for h in raw_hits if h.category == intent]
-        hits = same_cat if same_cat else raw_hits
+        if (
+            intent == "chat"
+            and raw_hits
+            and raw_hits[0].category == "rule_explanation"
+            and raw_hits[0].score >= 0.65
+            and (not same_cat or raw_hits[0].score > same_cat[0].score + 0.15)
+        ):
+            hits = raw_hits
+        else:
+            hits = same_cat if same_cat else raw_hits
         live_facts = self.facts.resolve(user_text)
         if live_facts:
             live_hit = KnowledgeHit(
@@ -526,8 +596,6 @@ class CoachOrchestrator:
         result.sources = hits
         try:
             validated = validate_output(result.text, user_text, kb_hits=hits)
-            self.cache.set(cache_key, validated.model_copy(deep=True))
-            return validated, result, False, None
         except ValueError as exc:
             self.telemetry.log(
                 request_id,
@@ -545,8 +613,6 @@ class CoachOrchestrator:
             result.sources = hits
             try:
                 validated = validate_output(result.text, user_text, kb_hits=hits)
-                self.cache.set(cache_key, validated.model_copy(deep=True))
-                return validated, result, False, None
             except ValueError as exc2:
                 self.telemetry.log(
                     request_id,
@@ -561,3 +627,24 @@ class CoachOrchestrator:
                     retryable=False,
                     status_code=502,
                 ) from exc2
+
+        if validated.mode == "rule_explanation" and not is_rule_grounded_in_kb(validated, hits):
+            self.telemetry.log(
+                request_id,
+                "orchestration",
+                "rule_ungrounded_in_kb",
+                level="WARNING",
+                mode="rule_explanation",
+                rag_status="ungrounded",
+                sources=[h.doc_id for h in hits],
+            )
+        if not validated.missing_info and validated.mode != intent:
+            self.telemetry.log(
+                request_id,
+                "orchestration",
+                "intent_mode_mismatch",
+                level="WARNING",
+                mode=validated.mode,
+            )
+        self.cache.set(cache_key, validated.model_copy(deep=True))
+        return validated, result, False, None

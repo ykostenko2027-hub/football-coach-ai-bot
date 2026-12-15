@@ -269,6 +269,8 @@ def format_coach_reply(resp: CoachResponse) -> str:
     if resp.sources:
         names = ", ".join(html.escape(s.title) for s in resp.sources[:2])
         src_lines = f"\n\n📚 <i>База знань: {names}</i>"
+    if "kb_ungrounded" in resp.checks:
+        src_lines += "\n⚠️ <i>Примітка: наведене правило не підтверджено знайденими фрагментами бази знань.</i>"
 
     status_tag = " | ✅ збережено" if resp.confirmed else ""
     cache_tag = " | ⚡ кеш" if resp.cached else ""

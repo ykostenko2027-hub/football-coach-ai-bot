@@ -65,6 +65,34 @@ def test_reviewer_hard_rag_cases(tmp_path: Path) -> None:
     assert hits_off[0].doc_id == "ifab_11_offside"
     assert hits_off[0].law_number == 11
 
+    # n02 lexical ranking must return Law 11 (offside), never Law 6
+    intent_n02, hits_n02 = kb.search(
+        "Поясни, що таке офсайд у футболі, простими словами як для новачка.",
+        top_k=3,
+    )
+    assert intent_n02 == "rule_explanation"
+    assert hits_n02[0].doc_id == "ifab_11_offside"
+
+    # Independent paraphrased questions from teacher review
+    intent_watch, hits_watch = kb.search("Чи можна грати з годинником на руці?", top_k=3)
+    assert intent_watch == "rule_explanation"
+    assert hits_watch[0].doc_id == "ifab_04_equipment"
+    assert hits_watch[0].law_number == 4
+
+    intent_head, hits_head = kb.search(
+        "Чи можна віддати пас головою воротарю, щоб він взяв у руки?",
+        top_k=3,
+    )
+    assert intent_head == "rule_explanation"
+    assert hits_head[0].doc_id == "ifab_12_backpass"
+
+    intent_out, hits_out = kb.search(
+        "Коли м'яч вважається таким, що вийшов за межі поля?",
+        top_k=3,
+    )
+    assert intent_out == "rule_explanation"
+    assert hits_out[0].doc_id == "ifab_09_ball_in_out"
+
 
 def test_hybrid_vector_search_and_offline_fallback(tmp_path: Path) -> None:
     class StubEmbedder:
