@@ -42,14 +42,14 @@
 3. [x] **Кеш і журнал без секретів**: `TTLCache` з обходом при повторі (`bypass_cache`), `TelemetryLogger` за білим списком полів із ротацією, скрипт `eval/analyze.py`.
 
 ### ПР19. Оцінювання й безпека (Виконано)
-1. [x] **Розширення тестів**: **21 кейс** у `eval/cases.json` (`ifab_law_equals`, `drills >= 2`) + **68 запитів** у `eval/rag_eval.py` + **93 автотести** (`pytest`).
+1. [x] **Розширення тестів**: **21 кейс** у `eval/cases.json` (`ifab_law_equals`, `drills >= 2`) + **68 запитів** у `eval/rag_eval.py` + **116 автотестів** (`pytest`).
 2. [x] **Незалежний калібрований LLM-as-a-Judge**: `eval/judge.py` + `prompts/judge/v1.md` на незалежній моделі `gemini-3.1-flash-lite` (`17/17` пройдено, `3/3` дефекти спіймано на калібруванні).
 3. [x] **Реальні записи й офлайн-перевірка змісту**: 19 записів `gemini-3.5-flash-lite` у `tests/recordings/coach/`, автотест `tests/test_eval_and_recordings.py` перевіряє зміст усіх 21/21 кейсів офлайн без API-ключа.
 
-### ПР20. Розгортання (Готово до хмарного запуску)
+### ПР20. Розгортання (Виконано)
 1. [x] **Контейнеризація**: `Dockerfile` (non-root `appuser`, `HEALTHCHECK`, підтримка `${PORT:-8000}`), `docker-compose.yml` (`api` + `bot` + `healthcheck`), `.dockerignore`.
 2. [x] **Хмарний Blueprint**: `render.yaml` (`plan: free`, `runtime: docker`, `healthCheckPath: /api/health`) та інструкція у `README.md`.
-3. [ ] **Живий публічний URL**: фінальне розгортання на Render.com та запис перевіреної адреси в `README.md` і `docs/measurements.md`.
+3. [x] **Живий публічний URL**: розгорнуто на Render.com — https://pocket-football-coach-u8ul.onrender.com/ (`/api/health` та `/api/coach/ask` перевірено на реальній `gemini-3.5-flash-lite`, результати в [`docs/measurements.md`](measurements.md)).
 
 ### ПР21–22. Захист проєкту
 1. **Демонстрація**: 2-хвилинний показ сценарію тренування викладачу.

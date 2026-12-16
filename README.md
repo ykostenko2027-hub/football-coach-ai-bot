@@ -59,14 +59,16 @@ AI-асистент для футболістів-аматорів: генера
 
 ## ☁️ Хмарний деплой (Render.com)
 
+**Живий розгорнутий застосунок:**
+- Веб-чат: https://pocket-football-coach-u8ul.onrender.com/
+- Healthcheck: https://pocket-football-coach-u8ul.onrender.com/api/health (`GET` повертає JSON зі статусом `ok`, `HEAD` повертає `200` або `503` при деградації)
+
 Репозиторій містить готовий Blueprint [`render.yaml`](render.yaml) для безкоштовного деплою (`plan: free`, `runtime: docker`, `healthCheckPath: /api/health`):
 
 1. Запуште актуальний стан гілки `main` на GitHub.
 2. У кабінеті [Render.com](https://dashboard.render.com/) натисніть **New → Blueprint** і виберіть цей GitHub-репозиторій.
 3. Render автоматично підхопить `render.yaml` і попросить ввести секретні змінні **`LLM_API_KEY`** (ваш ключ Gemini API) та **`TELEGRAM_BOT_TOKEN`** (токен від `@BotFather`, щоб Telegram-бот працював разом із веб-сервісом завдяки `RUN_BOT_WITH_API=1`; якщо токен не потрібен, залиште порожнім — веб-чат та API все одно запустяться).
-4. Натисніть **Apply** — після збірки образу Render видасть ваш унікальний публічний HTTPS-адресу виду `https://<your-render-service>.onrender.com`:
-   - Веб-чат: `https://<your-render-service>.onrender.com/`
-   - Healthcheck: `https://<your-render-service>.onrender.com/api/health` (`GET` повертає JSON зі статусом `ok` та полем `extra.telegram_bot`, `HEAD` повертає `200` або `503` при деградації)
+4. Натисніть **Apply** — після збірки образу Render видасть публічну HTTPS-адресу сервісу (для цього проєкту — https://pocket-football-coach-u8ul.onrender.com/).
 
 > **Обмеження Free Tier на Render:**
 > 1. **Сон контейнера (15 хв без HTTP-трафіку):** коли контейнер засинає, фонове опитування Telegram-бота (`run_polling`) зупиняється до наступного HTTP-запиту (холодний старт триває ~30–50 с). Не запускайте бота з тим самим `TELEGRAM_BOT_TOKEN` одночасно локально й на Render (конфлікт `getUpdates`).

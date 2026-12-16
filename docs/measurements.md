@@ -136,3 +136,11 @@
 * **Кеш до мережевого RAG**: `TTLCache` перевіряється до `kb.search_with_meta(...)`, тож повторний запит не витрачає мережевих викликів `gemini-embedding-001`.
 * **Явна деградація й збереження статусів**: `rag_lexical_degraded` та `kb_ungrounded` логуються як `WARNING`, відображаються у Web UI, Telegram, `/api/knowledge/search` та **зберігаються в SQLite після `PATCH` і `confirm`**; `HEAD /api/health` повертає `503` при деградації, а `GET /api/health` показує `extra.embed_breaker`.
 * **Безпека входу й парсинг часу**: `guardrails.py` завжди блокує заборону лікаря («лікар не дозволив»), гострі/суглобові травми й неврологічні симптоми, не плутаючи їх із профілактикою, 3-ю особою («Мбаппе отримав травму»), симуляцією чи легкою м'язовою крепатурою; `text_utils.py` коректно розбирає складені години+хвилини (`1 година 15 хвилин`, `1.5 години`), адитивні блоки (`10 хв розминка, потім 20 на паси`) і не додає не-хвилинні лічильники (`10 ударів`, `30 передач`).
+
+## Перевірка розгорнутої версії (ПР20, Render.com)
+
+* **Публічний URL:** https://pocket-football-coach-u8ul.onrender.com/
+* **Дата перевірки:** 2026-12-16
+* **`HEAD /api/health`:** `200 OK`
+* **`GET /api/health`:** `200 OK` — `status: "ok"`, `provider: "gemini"`, `model: "gemini-3.5-flash-lite"`, `mode: "real"`, `storage: "ok"`, `breaker: "closed"`, `embed_breaker: "closed"`, `kb_docs: "29"`, `ifab_laws: "17"`, `vector_docs: "29"`, `embedding_model: "gemini-embedding-001"`.
+* **`POST /api/coach/ask`** (`"Поясни, що таке офсайд простими словами"`): `200 OK`, `mode: "rule_explanation"`, `model: "gemini-3.5-flash-lite"`, `checks: ["schema_valid", "mode_block_consistent", "ifab_law_number_present", "kb_grounded", "ifab_law_verified", "intent_mode_matched"]`, відповідь посилається на Правило 11 IFAB.
